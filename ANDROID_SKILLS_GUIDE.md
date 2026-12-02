@@ -1,6 +1,6 @@
 # Android Skills 完整使用教學
 
-這份指南詳細說明如何在各種 AI 工具中使用這 17 個 Android 技能（+ 1 個 `android_skill_index` 導航 = 18 個資料夾）。
+這份指南詳細說明如何在各種 AI 工具中使用這 17 個 Android 技能（+ 1 個 `android-skill-index` 導航 = 18 個資料夾）。
 
 ## 🆕 Latest Updates（2026-04）
 
@@ -8,14 +8,14 @@
 
 | 變更 | 從 | 到 |
 |------|----|----|
-| 改名 + 重新定位 | `observability_first` | `observability_strategy`（指標設計層） |
-| 改名 + 收斂職責 | `devops_and_security` | `release_automation`（移出 Secrets/Signing） |
-| 強化 + 接收 Secrets | `supply_chain_security` | `supply_chain_security`（內容擴張至 ~250 行） |
-| 新增 | — | `platform_modernization_2026`（年度更新，KSP2 / Gradle 9 / AGP 8.7+ / targetSdk 35） |
+| 改名 + 重新定位 | `observability_first` | `observability-strategy`（指標設計層） |
+| 改名 + 收斂職責 | `devops_and_security` | `release-automation`（移出 Secrets/Signing） |
+| 強化 + 接收 Secrets | `supply-chain-security` | `supply-chain-security`（內容擴張至 ~250 行） |
+| 新增 | — | `platform-modernization-2026`（年度更新，AGP 9 內建 Kotlin / KSP2 / targetSdk 36 / 16 KB） |
 
 外部引用更新：把舊的 `@observability_first` / `@devops_and_security` 改為新名。
 
-版本基準：Kotlin 2.1.x / Gradle 9.0+ / AGP 8.7+ / compileSdk 35 / Compose BOM 2025.04 / Hilt 2.52 / Navigation 3.x。
+版本基準：統一記錄在 [`android-skill-index/references/versions.md`](./android-skill-index/references/versions.md)（查證日 2026-12-02）。
 
 ---
 
@@ -54,23 +54,23 @@
 
 | # | Skill 名稱 | 用途簡述 | 檔案路徑 |
 |---|-----------|---------|---------|
-| 1 | `android_skill_index` | 技能導航中心 | `android_skill_index/SKILL.md` |
-| 2 | `platform_modernization_2026` ⏰ | 年度平台升級（KSP2 / Gradle 9 / AGP 8.7+ / targetSdk 35 / Edge-to-Edge / Predictive Back） | `platform_modernization_2026/SKILL.md` |
-| 3 | `coding_style_conventions` | 代碼規範、Detekt 1.25+ / Ktlint 1.4+ / Compose Stability | `coding_style_conventions/SKILL.md` |
-| 4 | `project_bootstrapping` | 專案快速建置、Convention Plugins、Version Catalog | `project_bootstrapping/SKILL.md` |
-| 5 | `ui_ux_engineering` | Material 3 Expressive、Edge-to-Edge、Adaptive、a11y | `ui_ux_engineering/SKILL.md` |
-| 6 | `dependency_injection_mastery` | Hilt 2.52+、Custom Components、Multibinding、KSP2 | `dependency_injection_mastery/SKILL.md` |
-| 7 | `data_layer_mastery` | Room 2.7+、Retrofit、Offline-First、Sync Manager、Proto DataStore | `data_layer_mastery/SKILL.md` |
-| 8 | `navigation_patterns` | Compose Navigation 3.x、Deep Links、Predictive Back | `navigation_patterns/SKILL.md` |
-| 9 | `legacy_rapid_expansion` | 舊專案快速擴充、Islanding | `legacy_rapid_expansion/SKILL.md` |
-| 10 | `tech_stack_migration` | View→Compose、Rx→Flow、Dagger→Hilt、kapt→KSP2（**唯一權威**） | `tech_stack_migration/SKILL.md` |
-| 11 | `testing_legacy_strategies` | Characterization、Robolectric、Roborazzi、Compose Preview Screenshot | `testing_legacy_strategies/SKILL.md` |
-| 12 | `deep_performance_tuning` | Macrobenchmark、Baseline/Startup Profiles、Perfetto、JankStats、R8 | `deep_performance_tuning/SKILL.md` |
-| 13 | `release_automation` | CI Quality Gates、Configuration Cache 9、Fastlane、Play Integrity、Cert Pinning | `release_automation/SKILL.md` |
-| 14 | `crash_monitoring` | Firebase Crashlytics 33.x、ANR Watchdog、Timber、Play Console 警報聯動 | `crash_monitoring/SKILL.md` |
-| 15 | `kotlin_multiplatform` | KMP 2.1、Ktor 3.x、SQLDelight 2.x、iOS Interop、CMP 決策 | `kotlin_multiplatform/SKILL.md` |
-| 16 | `observability_strategy` | SLI/SLO 設計、告警閾值矩陣、event schema、feedback loop（設計層） | `observability_strategy/SKILL.md` |
-| 17 | `supply_chain_security` | OSV-Scanner、SBOM、SLSA、Sigstore、Signing & Secrets、License | `supply_chain_security/SKILL.md` |
+| 1 | `android-skill-index` | 技能導航中心 | `android-skill-index/SKILL.md` |
+| 2 | `platform-modernization-2026` ⏰ | 年度平台升級（AGP 9 內建 Kotlin / KSP2 / targetSdk 36 / 16 KB / Edge-to-Edge / Predictive Back） | `platform-modernization-2026/SKILL.md` |
+| 3 | `coding-style-conventions` | 代碼規範、Detekt 1.23.8（2.0 alpha） / Ktlint 1.4+ / Compose Stability | `coding-style-conventions/SKILL.md` |
+| 4 | `project-bootstrapping` | 專案快速建置、Convention Plugins、Version Catalog | `project-bootstrapping/SKILL.md` |
+| 5 | `ui-ux-engineering` | Material 3 Expressive、Edge-to-Edge、Adaptive、a11y | `ui-ux-engineering/SKILL.md` |
+| 6 | `dependency-injection-mastery` | Hilt、Custom Components、Multibinding、KSP2 | `dependency-injection-mastery/SKILL.md` |
+| 7 | `data-layer-mastery` | Room（含 Room 3）、Retrofit、Offline-First、Sync Manager、Proto DataStore | `data-layer-mastery/SKILL.md` |
+| 8 | `navigation-patterns` | Navigation 2.x / Navigation 3 選型、Deep Links、Predictive Back | `navigation-patterns/SKILL.md` |
+| 9 | `legacy-rapid-expansion` | 舊專案快速擴充、Islanding | `legacy-rapid-expansion/SKILL.md` |
+| 10 | `tech-stack-migration` | View→Compose、Rx→Flow、Dagger→Hilt、kapt→KSP2（**唯一權威**） | `tech-stack-migration/SKILL.md` |
+| 11 | `testing-legacy-strategies` | Characterization、Robolectric、Roborazzi、Compose Preview Screenshot | `testing-legacy-strategies/SKILL.md` |
+| 12 | `deep-performance-tuning` | Macrobenchmark、Baseline/Startup Profiles、Perfetto、JankStats、R8 | `deep-performance-tuning/SKILL.md` |
+| 13 | `release-automation` | CI Quality Gates、Configuration Cache 9、Fastlane、Play Integrity、Cert Pinning | `release-automation/SKILL.md` |
+| 14 | `crash-monitoring` | Firebase Crashlytics（BoM 35.x）、ANR Watchdog、Timber、Play Console 警報聯動 | `crash-monitoring/SKILL.md` |
+| 15 | `kotlin-multiplatform` | KMP 2.1、Ktor 3.x、SQLDelight 2.x、iOS Interop、CMP 決策 | `kotlin-multiplatform/SKILL.md` |
+| 16 | `observability-strategy` | SLI/SLO 設計、告警閾值矩陣、event schema、feedback loop（設計層） | `observability-strategy/SKILL.md` |
+| 17 | `supply-chain-security` | OSV-Scanner、SBOM、SLSA、Sigstore、Signing & Secrets、License | `supply-chain-security/SKILL.md` |
 
 ⏰ 標示為「年度更新」skill；2027-04 前需重新審視。
 
@@ -90,25 +90,25 @@
 
 ### 原則 2：使用場景路由 (Scenario Router)
 
-先參考 `android_skill_index/SKILL.md` 選擇技能組合：
+先參考 `android-skill-index/SKILL.md` 選擇技能組合：
 
 | 場景 | 描述 | 建議載入的技能 |
 |------|------|--------------|
-| A | 從零建立新專案 | `project_bootstrapping` + `coding_style_conventions` + `ui_ux_engineering` |
-| B | 舊專案加新功能 | `legacy_rapid_expansion` + `navigation_patterns` + `ui_ux_engineering` |
-| C | 舊專案全面現代化 | `testing_legacy_strategies` + `tech_stack_migration` + `dependency_injection_mastery` |
-| D | 效能問題排查 | `observability_strategy` + `deep_performance_tuning` + `crash_monitoring` |
-| E | App 發布準備 | `release_automation` + `supply_chain_security` + `deep_performance_tuning` + `crash_monitoring` |
-| F | 跨平台共享邏輯 | `kotlin_multiplatform` + `data_layer_mastery` + `dependency_injection_mastery` |
-| G | AI-assisted CI / Quality Gates | `coding_style_conventions` + `release_automation` + `testing_legacy_strategies` |
-| H | Performance-by-default | `deep_performance_tuning` + `project_bootstrapping` + `release_automation` |
-| I | Observability-first | `observability_strategy` + `crash_monitoring` + `deep_performance_tuning` |
-| J | Supply Chain Security | `supply_chain_security` + `release_automation` |
-| K | Compose-first + Interop | `tech_stack_migration` + `ui_ux_engineering` + `legacy_rapid_expansion` |
-| L | 多模組治理 | `project_bootstrapping` + `dependency_injection_mastery` + `navigation_patterns` |
-| **M** | **版本/平台升級**（新） | `platform_modernization_2026` + `project_bootstrapping` + `tech_stack_migration` |
-| **N** | **供應鏈合規**（新） | `supply_chain_security` + `release_automation` |
-| **O** | **可觀測性建模**（新） | `observability_strategy` + `crash_monitoring` + `deep_performance_tuning` |
+| A | 從零建立新專案 | `project-bootstrapping` + `coding-style-conventions` + `ui-ux-engineering` |
+| B | 舊專案加新功能 | `legacy-rapid-expansion` + `navigation-patterns` + `ui-ux-engineering` |
+| C | 舊專案全面現代化 | `testing-legacy-strategies` + `tech-stack-migration` + `dependency-injection-mastery` |
+| D | 效能問題排查 | `observability-strategy` + `deep-performance-tuning` + `crash-monitoring` |
+| E | App 發布準備 | `release-automation` + `supply-chain-security` + `deep-performance-tuning` + `crash-monitoring` |
+| F | 跨平台共享邏輯 | `kotlin-multiplatform` + `data-layer-mastery` + `dependency-injection-mastery` |
+| G | AI-assisted CI / Quality Gates | `coding-style-conventions` + `release-automation` + `testing-legacy-strategies` |
+| H | Performance-by-default | `deep-performance-tuning` + `project-bootstrapping` + `release-automation` |
+| I | Observability-first | `observability-strategy` + `crash-monitoring` + `deep-performance-tuning` |
+| J | Supply Chain Security | `supply-chain-security` + `release-automation` |
+| K | Compose-first + Interop | `tech-stack-migration` + `ui-ux-engineering` + `legacy-rapid-expansion` |
+| L | 多模組治理 | `project-bootstrapping` + `dependency-injection-mastery` + `navigation-patterns` |
+| **M** | **版本/平台升級**（新） | `platform-modernization-2026` + `project-bootstrapping` + `tech-stack-migration` |
+| **N** | **供應鏈合規**（新） | `supply-chain-security` + `release-automation` |
+| **O** | **可觀測性建模**（新） | `observability-strategy` + `crash-monitoring` + `deep-performance-tuning` |
 
 ### 原則 3：明確引用章節
 
@@ -117,14 +117,14 @@
    「幫我優化這段代碼」
 
 ✅ 明確指令：
-   「請參考 @ui_ux_engineering 中的【Accessibility】章節，
+   「請參考 @ui-ux-engineering 中的【Accessibility】章節，
     檢查這個按鈕的 contentDescription 和觸控目標大小」
 ```
 
 ### 原則 4：強制 Checklist 驗收
 
 ```
-「任務完成後，請逐一對照 @coding_style_conventions 中的 Quick Checklist，
+「任務完成後，請逐一對照 @coding-style-conventions 中的 Quick Checklist，
  確認每一項都符合規範」
 ```
 
@@ -154,9 +154,9 @@ npm install -g @anthropic-ai/antigravity
 
 ```
 ~/.gemini/antigravity/skills/
-├── android_skill_index/SKILL.md
-├── coding_style_conventions/SKILL.md
-├── project_bootstrapping/SKILL.md
+├── android-skill-index/SKILL.md
+├── coding-style-conventions/SKILL.md
+├── project-bootstrapping/SKILL.md
 └── ... (共 17 個)
 ```
 
@@ -166,18 +166,18 @@ Antigravity 會自動掃描 `~/.gemini/antigravity/skills/` 目錄下的技能�
 在對話中直接提到技能名稱即可：
 
 ```
-請根據 coding_style_conventions 技能，檢查這個檔案的命名規範
+請根據 coding-style-conventions 技能，檢查這個檔案的命名規範
 ```
 
 #### 使用方式 2：使用 `@` 符號引用
 
 ```
-@coding_style_conventions 請幫我檢查目前開啟的檔案
+@coding-style-conventions 請幫我檢查目前開啟的檔案
 
 # 組合多個技能
 請同時參考：
-@coding_style_conventions
-@dependency_injection_mastery
+@coding-style-conventions
+@dependency-injection-mastery
 
 幫我建立一個 UserRepository
 ```
@@ -185,23 +185,23 @@ Antigravity 會自動掃描 `~/.gemini/antigravity/skills/` 目錄下的技能�
 #### 使用方式 3：引用技能與程式碼
 
 ```
-請對照 @data_layer_mastery 的 Offline-First 架構，
+請對照 @data-layer-mastery 的 Offline-First 架構，
 檢視目前開啟的 UserRepository.kt 是否符合規範
 ```
 
 #### 使用方式 4：場景導向
 
 ```
-# 先諮詢 android_skill_index
-@android_skill_index 我要進行舊專案現代化，請推薦適合的技能組合
+# 先諮詢 android-skill-index
+@android-skill-index 我要進行舊專案現代化，請推薦適合的技能組合
 
 # AI 會推薦：
-# - testing_legacy_strategies
-# - tech_stack_migration
-# - coding_style_conventions
+# - testing-legacy-strategies
+# - tech-stack-migration
+# - coding-style-conventions
 
 # 然後引用推薦的技能
-@testing_legacy_strategies @tech_stack_migration 
+@testing-legacy-strategies @tech-stack-migration 
 請按照這兩份技能的指南，幫我重構 PaymentManager
 ```
 
@@ -213,7 +213,7 @@ Antigravity 支援 Planning Mode，適合複雜任務：
 # 開啟 Planning Mode (在 VS Code 中)
 # 使用 task.md 追蹤進度
 
-請根據 @project_bootstrapping 建立一個完整的專案架構，
+請根據 @project-bootstrapping 建立一個完整的專案架構，
 使用 Planning Mode 先規劃再執行
 ```
 
@@ -227,7 +227,7 @@ Antigravity 支援 Planning Mode，適合複雜任務：
 description: Android Code Review 流程
 ---
 
-1. 讀取 @coding_style_conventions 技能
+1. 讀取 @coding-style-conventions 技能
 2. 檢查命名規範
 3. 檢查 Compose 相關規範
 4. 對照 Quick Checklist
@@ -242,7 +242,7 @@ description: Android Code Review 流程
 #### 最佳實踐
 
 1. **技能已內建**：這些技能放在 `~/.gemini/antigravity/skills/`，Antigravity 會自動識別
-2. **使用場景路由**：先 `@android_skill_index` 獲取建議
+2. **使用場景路由**：先 `@android-skill-index` 獲取建議
 3. **組合使用**：同時引用 2-3 個相關技能
 4. **Checklist 驗收**：任務結束前要求使用 Quick Checklist
 
@@ -272,7 +272,7 @@ Cursor 是目前最適合使用這些技能的工具之一。
 
 ```
 # 在 Chat 中輸入
-@coding_style_conventions
+@coding-style-conventions
 
 # 然後輸入指令
 請依照這份規範，檢查目前開啟的檔案
@@ -282,8 +282,8 @@ Cursor 是目前最適合使用這些技能的工具之一。
 
 ```
 請同時參考以下規範：
-@coding_style_conventions
-@dependency_injection_mastery
+@coding-style-conventions
+@dependency-injection-mastery
 
 幫我建立一個符合規範的 UserRepository，使用 Hilt 注入
 ```
@@ -291,7 +291,7 @@ Cursor 是目前最適合使用這些技能的工具之一。
 #### 方法 3：同時引用技能與程式碼
 
 ```
-請對照 @data_layer_mastery 的 Offline-First 架構，
+請對照 @data-layer-mastery 的 Offline-First 架構，
 檢視 @src/main/kotlin/data/UserRepository.kt 是否符合規範，
 並列出需要修改的地方
 ```
@@ -308,9 +308,9 @@ globs: ["**/*.kt", "**/*.kts"]
 
 這是 Android 專案，請遵循以下規範：
 
-1. 命名規則：參考 @coding_style_conventions
-2. 架構設計：參考 @dependency_injection_mastery
-3. UI 開發：參考 @ui_ux_engineering
+1. 命名規則：參考 @coding-style-conventions
+2. 架構設計：參考 @dependency-injection-mastery
+3. UI 開發：參考 @ui-ux-engineering
 ```
 
 #### Cursor Composer 模式
@@ -319,7 +319,7 @@ globs: ["**/*.kt", "**/*.kts"]
 # 適合大規模重構
 /composer
 
-請根據 @project_bootstrapping 的架構，
+請根據 @project-bootstrapping 的架構，
 幫我將這個 monolithic app 拆分成以下模組：
 - :core:common
 - :core:data
@@ -347,7 +347,7 @@ Windsurf 的 Cascade 功能非常適合多步驟任務。
 ```
 # 開啟 Cascade (Cmd/Ctrl + L)
 
-@android_skill_index 我要進行舊專案現代化，請告訴我步驟
+@android-skill-index 我要進行舊專案現代化，請告訴我步驟
 
 # Cascade 會自動規劃多步驟任務
 ```
@@ -355,7 +355,7 @@ Windsurf 的 Cascade 功能非常適合多步驟任務。
 #### 引用技能進行任務
 
 ```
-請根據 @testing_legacy_strategies：
+請根據 @testing-legacy-strategies：
 
 1. 分析 @src/main/kotlin/legacy/PaymentManager.kt
 2. 列出所有公開方法
@@ -371,12 +371,12 @@ Windsurf 的 Cascade 功能非常適合多步驟任務。
 # Android Project Rules
 
 當處理 Kotlin 檔案時：
-- 遵循 coding_style_conventions 中的命名規則
+- 遵循 coding-style-conventions 中的命名規則
 - Compose 函數使用 PascalCase
 - ViewModel 使用 Hilt 注入
 
 當建立新模組時：
-- 參考 project_bootstrapping 的 Package Structure
+- 參考 project-bootstrapping 的 Package Structure
 - 使用 Convention Plugins
 ```
 
@@ -405,7 +405,7 @@ VS Code 擴充套件 ID：`RooVeterinaryInc.roo-cline`（官方名稱為 Roo Cod
 # 開啟 Roo Code Panel (Ctrl + Shift + P > Roo Code)
 
 # 引用技能
-請參考 @coding_style_conventions
+請參考 @coding-style-conventions
 
 幫我重構這個檔案
 ```
@@ -416,8 +416,8 @@ VS Code 擴充套件 ID：`RooVeterinaryInc.roo-cline`（官方名稱為 Roo Cod
 
 ```
 當處理 Android/Kotlin 代碼時，請參考以下技能檔案：
-- ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md
-- ~/.gemini/antigravity/skills/ui_ux_engineering/SKILL.md
+- ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
+- ~/.gemini/antigravity/skills/ui-ux-engineering/SKILL.md
 ```
 
 ---
@@ -446,7 +446,7 @@ VS Code Extension，支援自主執行任務。
 ```
 # 開啟 Cline (Ctrl + Shift + P > Cline: Open)
 
-請讀取 ~/.gemini/antigravity/skills/project_bootstrapping/SKILL.md
+請讀取 ~/.gemini/antigravity/skills/project-bootstrapping/SKILL.md
 然後根據內容，在當前目錄建立一個新的 Android 模組骨架
 ```
 
@@ -458,9 +458,9 @@ VS Code Extension，支援自主執行任務。
 # Android Development Rules
 
 When working with Kotlin files:
-1. Read and follow: ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md
-2. For UI: ~/.gemini/antigravity/skills/ui_ux_engineering/SKILL.md
-3. For DI: ~/.gemini/antigravity/skills/dependency_injection_mastery/SKILL.md
+1. Read and follow: ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
+2. For UI: ~/.gemini/antigravity/skills/ui-ux-engineering/SKILL.md
+3. For DI: ~/.gemini/antigravity/skills/dependency-injection-mastery/SKILL.md
 
 Always run Quick Checklist before completing a task.
 ```
@@ -532,13 +532,13 @@ aider --model deepseek/deepseek-chat
 aider --model claude-3-5-sonnet-20241022
 
 # Step 2: 加入技能檔案到 Context (唯讀)
-/read ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md
+/read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
 
 # Step 3: 加入要修改的程式碼 (可寫)
 /add app/src/main/kotlin/data/UserRepository.kt
 
 # Step 4: 下達指令
-請依照 coding_style_conventions 的規範重構 UserRepository，
+請依照 coding-style-conventions 的規範重構 UserRepository，
 特別注意命名規則和 Compose 相關的命名
 ```
 
@@ -571,15 +571,15 @@ aider --model claude-3-5-sonnet-20241022
 ```bash
 # Step 1: 啟動並載入技能
 aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/testing_legacy_strategies/SKILL.md \
-  --read ~/.gemini/antigravity/skills/tech_stack_migration/SKILL.md
+  --read ~/.gemini/antigravity/skills/testing-legacy-strategies/SKILL.md \
+  --read ~/.gemini/antigravity/skills/tech-stack-migration/SKILL.md
 
 # Step 2: 加入目標檔案
 /add app/src/main/kotlin/legacy/PaymentManager.kt
 /add app/src/test/kotlin/legacy/PaymentManagerTest.kt
 
 # Step 3: 建立 Characterization Tests
-依照 testing_legacy_strategies 的指南，
+依照 testing-legacy-strategies 的指南，
 為 PaymentManager 的所有公開方法建立 Characterization Tests
 
 # Step 4: 執行測試確認
@@ -587,14 +587,14 @@ aider --model claude-3-5-sonnet-20241022 \
 
 # Step 5: 進行遷移
 測試全部通過了。
-現在依照 tech_stack_migration 的 RxJava → Flow 對照表，
+現在依照 tech-stack-migration 的 RxJava → Flow 對照表，
 將 PaymentManager 中的 Observable 改為 Flow
 
 # Step 6: 再次測試
 /run ./gradlew test --tests "PaymentManagerTest"
 
 # Step 7: 使用 Checklist 驗收
-請對照 coding_style_conventions 的 Quick Checklist，
+請對照 coding-style-conventions 的 Quick Checklist，
 確認修改後的代碼符合所有規範
 ```
 
@@ -608,7 +608,7 @@ model: claude-3-5-sonnet-20241022
 
 # 自動載入規範
 read:
-  - ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md
+  - ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
 
 # Git 設定
 auto-commits: true
@@ -625,18 +625,18 @@ editor: code --wait
 
 # 快速啟動 + 載入 Android 技能
 alias aider-android='aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md \
-  --read ~/.gemini/antigravity/skills/dependency_injection_mastery/SKILL.md'
+  --read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md \
+  --read ~/.gemini/antigravity/skills/dependency-injection-mastery/SKILL.md'
 
 # 專門用於 Code Review
 alias aider-review='aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md \
-  --read ~/.gemini/antigravity/skills/deep_performance_tuning/SKILL.md'
+  --read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md \
+  --read ~/.gemini/antigravity/skills/deep-performance-tuning/SKILL.md'
 
 # 專門用於舊專案
 alias aider-legacy='aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/legacy_rapid_expansion/SKILL.md \
-  --read ~/.gemini/antigravity/skills/tech_stack_migration/SKILL.md'
+  --read ~/.gemini/antigravity/skills/legacy-rapid-expansion/SKILL.md \
+  --read ~/.gemini/antigravity/skills/tech-stack-migration/SKILL.md'
 ```
 
 ---
@@ -664,9 +664,9 @@ Anthropic 官方的 Agentic CLI 工具，支援 Skills 系統。
 
 ```
 ~/.claude/skills/
-├── coding_style_conventions/
+├── coding-style-conventions/
 │   └── SKILL.md
-├── data_layer_mastery/
+├── data-layer-mastery/
 │   └── SKILL.md
 └── ... (共 17 個 Android skills)
 ```
@@ -680,12 +680,12 @@ Skill 的 `name` 會自動成為 slash command：
 claude
 
 # 使用 slash command 直接呼叫 skill
-> /coding_style_conventions
+> /coding-style-conventions
 > 請檢查這段 Kotlin 代碼的命名規範
 
 # 多個 skill 組合
-> /coding_style_conventions
-> /dependency_injection_mastery
+> /coding-style-conventions
+> /dependency-injection-mastery
 > 幫我建立一個 UserRepository
 ```
 
@@ -695,7 +695,7 @@ Claude 會根據 skill 的 `description` 自動判斷是否載入：
 
 ```bash
 > 請檢查這段 Kotlin 代碼的命名規範
-# Claude 自動識別並載入 coding_style_conventions skill
+# Claude 自動識別並載入 coding-style-conventions skill
 ```
 
 #### 使用方式 3：動態 Context（進階）
@@ -738,7 +738,7 @@ Copilot 現在支援類似 Claude Code 的 Agent Skills：
 │   ├── kotlin.instructions.md   # Kotlin 檔案適用
 │   └── compose.instructions.md  # Compose 檔案適用
 └── skills/                      # Agent Skills (2026)
-    ├── coding_style_conventions/
+    ├── coding-style-conventions/
     │   └── SKILL.md
     └── ...
 ```
@@ -774,13 +774,13 @@ Copilot 現在支援類似 Claude Code 的 Agent Skills：
 ---
 applyTo: "**/*.kt"
 ---
-處理 Kotlin 檔案時，請遵循 coding_style_conventions 技能的規範。
+處理 Kotlin 檔案時，請遵循 coding-style-conventions 技能的規範。
 ```
 
 #### 方法 3：使用 @workspace 引用
 
 ```
-@workspace 請根據 .github/skills/coding_style_conventions/SKILL.md，
+@workspace 請根據 .github/skills/coding-style-conventions/SKILL.md，
 檢查目前檔案的命名規範
 ```
 
@@ -822,7 +822,7 @@ AWS 官方的 AI Coding Assistant。
 
 ```
 # 在 Chat 中使用 @file 引用
-請參考 @file:.gemini/antigravity/skills/coding_style_conventions/SKILL.md
+請參考 @file:.gemini/antigravity/skills/coding-style-conventions/SKILL.md
 幫我檢查這段代碼
 ```
 
@@ -896,7 +896,7 @@ Prompt:
 5. **在對話中使用**：
 
 ```
-請參考 coding_style_conventions 技能，
+請參考 coding-style-conventions 技能，
 幫我審查以下 Kotlin 代碼：
 
 ```kotlin
@@ -934,12 +934,12 @@ Prompt:
 1. **ChatGPT Plus > Explore GPTs > Create**
 2. **配置**：
    - Name: Android Senior Engineer
-   - Instructions: 貼入 `android_skill_index/SKILL.md` 內容
+   - Instructions: 貼入 `android-skill-index/SKILL.md` 內容
    - Knowledge: 上傳所有 SKILL.md 檔案
 
 3. **使用**：
 ```
-請參考 coding_style_conventions，檢查以下代碼...
+請參考 coding-style-conventions，檢查以下代碼...
 ```
 
 注意：Android App 請確認發行者為 OpenAI。
@@ -1019,12 +1019,12 @@ llm keys set anthropic
 
 ```bash
 # 單一技能
-cat ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md | \
+cat ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md | \
 llm "根據這份規範，給我一個標準的 Kotlin ViewModel 範例"
 
 # 多個技能組合
-cat ~/.gemini/antigravity/skills/project_bootstrapping/SKILL.md \
-    ~/.gemini/antigravity/skills/dependency_injection_mastery/SKILL.md | \
+cat ~/.gemini/antigravity/skills/project-bootstrapping/SKILL.md \
+    ~/.gemini/antigravity/skills/dependency-injection-mastery/SKILL.md | \
 llm "根據這兩份技能，幫我設計一個 Feature Module 的架構"
 ```
 
@@ -1032,7 +1032,7 @@ llm "根據這兩份技能，幫我設計一個 Feature Module 的架構"
 
 ```bash
 # 讀取規範 + 程式碼，進行 Review
-cat ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md \
+cat ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md \
     ./app/src/main/kotlin/UserRepository.kt | \
 llm "請依照第一份文件的規範，Review 第二份的程式碼"
 ```
@@ -1042,7 +1042,7 @@ llm "請依照第一份文件的規範，Review 第二份的程式碼"
 ```bash
 # ~/.bashrc
 alias android-check='function _ac() { 
-  cat ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md "$1" | \
+  cat ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md "$1" | \
   llm "依照規範檢查程式碼，列出問題"
 }; _ac'
 
@@ -1076,9 +1076,9 @@ brew install --cask codex
 
 ```
 ~/.codex/skills/
-├── coding_style_conventions/
+├── coding-style-conventions/
 │   └── SKILL.md
-├── data_layer_mastery/
+├── data-layer-mastery/
 │   └── SKILL.md
 └── ... (共 17 個 Android skills)
 ```
@@ -1101,10 +1101,10 @@ codex --enable skills
 codex --enable skills
 
 # 使用 $ 符號引用 skill
-> $coding_style_conventions 請檢查這段 Kotlin 代碼
+> $coding-style-conventions 請檢查這段 Kotlin 代碼
 
 # 多個 skill
-> $coding_style_conventions $dependency_injection_mastery 
+> $coding-style-conventions $dependency-injection-mastery 
 > 幫我建立一個 UserRepository
 ```
 
@@ -1115,7 +1115,7 @@ codex --enable skills
 > /skills
 
 # 查看特定 skill 詳情
-> /skills coding_style_conventions
+> /skills coding-style-conventions
 ```
 
 #### 使用方式 3：自動識別
@@ -1155,9 +1155,9 @@ sudo port install gemini-cli
 
 ```
 ~/.gemini/skills/
-├── coding_style_conventions/
+├── coding-style-conventions/
 │   └── SKILL.md
-├── data_layer_mastery/
+├── data-layer-mastery/
 │   └── SKILL.md
 └── ... (共 17 個 Android skills)
 ```
@@ -1181,10 +1181,10 @@ gemini
 > /skills list
 
 # 啟用特定 skill
-> /skills enable coding_style_conventions
+> /skills enable coding-style-conventions
 
 # 停用特定 skill
-> /skills disable coding_style_conventions
+> /skills disable coding-style-conventions
 
 # 重新載入 skills（新增 skill 後使用）
 > /skills reload
@@ -1198,7 +1198,7 @@ Gemini 會根據 skill 的 `description` 自動判斷，但會詢問確認：
 > 請檢查這段 Kotlin 代碼的命名規範
 
 # Gemini 提示：
-# 「偵測到相關 skill: coding_style_conventions
+# 「偵測到相關 skill: coding-style-conventions
 #   是否要啟用此 skill？(Y/n)」
 
 > Y
@@ -1208,7 +1208,7 @@ Gemini 會根據 skill 的 `description` 自動判斷，但會詢問確認：
 #### 使用方式 3：明確引用
 
 ```bash
-> 使用 coding_style_conventions skill 來檢查代碼
+> 使用 coding-style-conventions skill 來檢查代碼
 ```
 
 ---
@@ -1238,7 +1238,7 @@ pip install open-interpreter
 interpreter
 
 # 載入技能
->>> 請讀取並記住這個檔案的規範：~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md
+>>> 請讀取並記住這個檔案的規範：~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
 
 # 下達任務
 >>> 現在請掃描 ./app/src/main/kotlin 下所有 .kt 檔案，
@@ -1354,7 +1354,7 @@ docker run -d -p 3000:8080 \
 3. **在對話中使用**：
 
 ```
-請參考已上傳的 coding_style_conventions 文件，
+請參考已上傳的 coding-style-conventions 文件，
 檢查以下代碼...
 ```
 
@@ -1397,7 +1397,7 @@ OpenCode 的強項在於先規劃再執行：
 1. 按 `Tab` 切換到 **Plan Mode**
 2. 輸入指令：
 ```
-請根據 @project_bootstrapping 的架構，
+請根據 @project-bootstrapping 的架構，
 規劃一個 MVVM + Clean Architecture 的模組結構
 ```
 3. 確認計畫後，切換回 **Build Mode** 讓 AI 執行
@@ -1405,7 +1405,7 @@ OpenCode 的強項在於先規劃再執行：
 #### 最佳實踐
 
 1. **利用 AGENTS.md**：可以在專案內定義專屬 Agent，預載入常用 Skills。
-2. **本地模型整合**：配合 @release_automation 中的隱私規範，可完全使用本地模型以避免敏感資料外洩。
+2. **本地模型整合**：配合 @release-automation 中的隱私規範，可完全使用本地模型以避免敏感資料外洩。
 
 ---
 
@@ -1417,25 +1417,25 @@ OpenCode 的強項在於先規劃再執行：
 
 ```
 Step 1: 規劃
-@android_skill_index 我要建立一個新的電商 App，
+@android-skill-index 我要建立一個新的電商 App，
 需要 Auth, Product, Cart, Checkout 四個功能，
 請告訴我應該使用哪些技能和步驟
 
 Step 2: 專案骨架
-@project_bootstrapping 請建立完整的專案結構，包含：
+@project-bootstrapping 請建立完整的專案結構，包含：
 - build-logic/ 目錄
 - Convention Plugins (android-library, compose-feature)
 - Version Catalog
 - 模組結構
 
 Step 3: 規範設定
-@coding_style_conventions 請設定：
+@coding-style-conventions 請設定：
 - Detekt 配置
 - Ktlint 配置
 - .editorconfig
 
 Step 4: Design System
-@ui_ux_engineering 請建立基礎 Design System：
+@ui-ux-engineering 請建立基礎 Design System：
 - Color Scheme (Light/Dark)
 - Typography
 - Spacing Tokens
@@ -1451,16 +1451,16 @@ Step 5: 驗收
 ```bash
 # 啟動
 aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/android_skill_index/SKILL.md \
-  --read ~/.gemini/antigravity/skills/project_bootstrapping/SKILL.md \
-  --read ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md \
-  --read ~/.gemini/antigravity/skills/ui_ux_engineering/SKILL.md
+  --read ~/.gemini/antigravity/skills/android-skill-index/SKILL.md \
+  --read ~/.gemini/antigravity/skills/project-bootstrapping/SKILL.md \
+  --read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md \
+  --read ~/.gemini/antigravity/skills/ui-ux-engineering/SKILL.md
 
 # 執行
 我要建立一個電商 App 專案，請依照載入的技能：
-1. 先依照 project_bootstrapping 建立專案骨架
-2. 再依照 coding_style_conventions 設定 linter
-3. 最後依照 ui_ux_engineering 建立 Design System
+1. 先依照 project-bootstrapping 建立專案骨架
+2. 再依照 coding-style-conventions 設定 linter
+3. 最後依照 ui-ux-engineering 建立 Design System
 
 請建立所有必要的檔案
 ```
@@ -1474,9 +1474,9 @@ aider --model claude-3-5-sonnet-20241022 \
 ```bash
 # Step 1: 啟動
 aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/testing_legacy_strategies/SKILL.md \
-  --read ~/.gemini/antigravity/skills/tech_stack_migration/SKILL.md \
-  --read ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md
+  --read ~/.gemini/antigravity/skills/testing-legacy-strategies/SKILL.md \
+  --read ~/.gemini/antigravity/skills/tech-stack-migration/SKILL.md \
+  --read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
 
 # Step 2: 分析目標
 /add app/src/main/kotlin/legacy/PaymentManager.kt
@@ -1489,14 +1489,14 @@ aider --model claude-3-5-sonnet-20241022 \
 # Step 3: 建立測試
 /add app/src/test/kotlin/legacy/PaymentManagerTest.kt
 
-依照 testing_legacy_strategies 的 Characterization Tests 指南，
+依照 testing-legacy-strategies 的 Characterization Tests 指南，
 為 PaymentManager 的每個公開方法建立測試
 
 # Step 4: 執行測試
 /run ./gradlew test --tests "*PaymentManagerTest*"
 
 # Step 5: 遷移
-測試通過了。現在依照 tech_stack_migration：
+測試通過了。現在依照 tech-stack-migration：
 1. 將 Observable 改為 Flow
 2. 將 subscribe 改為 collect
 3. 處理錯誤使用 catch
@@ -1505,7 +1505,7 @@ aider --model claude-3-5-sonnet-20241022 \
 /run ./gradlew test --tests "*PaymentManagerTest*"
 
 # Step 7: 程式碼風格
-依照 coding_style_conventions 的 Quick Checklist 檢查最終代碼
+依照 coding-style-conventions 的 Quick Checklist 檢查最終代碼
 ```
 
 ---
@@ -1517,9 +1517,9 @@ aider --model claude-3-5-sonnet-20241022 \
 ```bash
 # Step 1: 啟動並載入技能
 aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md \
-  --read ~/.gemini/antigravity/skills/release_automation/SKILL.md \
-  --read ~/.gemini/antigravity/skills/testing_legacy_strategies/SKILL.md
+  --read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md \
+  --read ~/.gemini/antigravity/skills/release-automation/SKILL.md \
+  --read ~/.gemini/antigravity/skills/testing-legacy-strategies/SKILL.md
 
 # Step 2: 建立 CI Gate
 請建立 CI Gate：lint、detekt、unit test、assemble
@@ -1536,13 +1536,13 @@ aider --model claude-3-5-sonnet-20241022 \
 
 ```
 Step 1: 設定效能基準
-@deep_performance_tuning 請建立 Baseline Profile 與 Macrobenchmark
+@deep-performance-tuning 請建立 Baseline Profile 與 Macrobenchmark
 
 Step 2: 新專案預設
-@project_bootstrapping 請將效能量測流程納入專案骨架
+@project-bootstrapping 請將效能量測流程納入專案骨架
 
 Step 3: CI Gate
-@release_automation 將效能門檻納入 CI Gate
+@release-automation 將效能門檻納入 CI Gate
 ```
 
 ---
@@ -1553,13 +1553,13 @@ Step 3: CI Gate
 
 ```
 Step 1: 指標與事件
-@observability_strategy 請定義關鍵流程與事件欄位
+@observability-strategy 請定義關鍵流程與事件欄位
 
 Step 2: Crash/ANR
-@crash_monitoring 建立 Crashlytics 與 ANR 告警
+@crash-monitoring 建立 Crashlytics 與 ANR 告警
 
 Step 3: 效能指標
-@deep_performance_tuning 加入效能量測與回歸規則
+@deep-performance-tuning 加入效能量測與回歸規則
 ```
 
 ---
@@ -1571,8 +1571,8 @@ Step 3: 效能指標
 ```bash
 # Step 1: 依賴治理
 aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/supply_chain_security/SKILL.md \
-  --read ~/.gemini/antigravity/skills/release_automation/SKILL.md
+  --read ~/.gemini/antigravity/skills/supply-chain-security/SKILL.md \
+  --read ~/.gemini/antigravity/skills/release-automation/SKILL.md
 
 # Step 2: SCA + Gate
 請建立依賴掃描與風險門檻，納入 CI
@@ -1586,13 +1586,13 @@ aider --model claude-3-5-sonnet-20241022 \
 
 ```
 Step 1: 互通策略
-@tech_stack_migration 請設計 Compose/View 共存策略
+@tech-stack-migration 請設計 Compose/View 共存策略
 
 Step 2: UI 規範
-@ui_ux_engineering 建立 Design System 與 a11y 驗收
+@ui-ux-engineering 建立 Design System 與 a11y 驗收
 
 Step 3: 舊專案橋接
-@legacy_rapid_expansion 設計 Bridge 與 Feature Toggle
+@legacy-rapid-expansion 設計 Bridge 與 Feature Toggle
 ```
 
 ---
@@ -1603,13 +1603,13 @@ Step 3: 舊專案橋接
 
 ```
 Step 1: 模組骨架
-@project_bootstrapping 請規劃模組與 Convention Plugins
+@project-bootstrapping 請規劃模組與 Convention Plugins
 
 Step 2: DI 邊界
-@dependency_injection_mastery 建立 API/impl 分離
+@dependency-injection-mastery 建立 API/impl 分離
 
 Step 3: 導航治理
-@navigation_patterns 設計跨模組導航介面
+@navigation-patterns 設計跨模組導航介面
 ```
 
 ---
@@ -1629,7 +1629,7 @@ if [ -n "$STAGED" ]; then
   echo "Running AI Code Review..."
   
   for file in $STAGED; do
-    cat ~/.gemini/antigravity/skills/coding_style_conventions/SKILL.md "$file" | \
+    cat ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md "$file" | \
     llm "依照規範快速檢查，只回報嚴重問題" || exit 1
   done
 fi
@@ -1644,13 +1644,13 @@ fi
     {
       "label": "Android: Code Review",
       "type": "shell",
-      "command": "cat ${workspaceFolder}/.gemini/antigravity/skills/coding_style_conventions/SKILL.md ${file} | llm '依照規範 Review 代碼'",
+      "command": "cat ${workspaceFolder}/.gemini/antigravity/skills/coding-style-conventions/SKILL.md ${file} | llm '依照規範 Review 代碼'",
       "problemMatcher": []
     },
     {
       "label": "Android: Generate Tests",
       "type": "shell", 
-      "command": "aider --model claude-3-5-sonnet-20241022 --read ${workspaceFolder}/.gemini/antigravity/skills/testing_legacy_strategies/SKILL.md ${file} --message '為這個類別生成 Characterization Tests'",
+      "command": "aider --model claude-3-5-sonnet-20241022 --read ${workspaceFolder}/.gemini/antigravity/skills/testing-legacy-strategies/SKILL.md ${file} --message '為這個類別生成 Characterization Tests'",
       "problemMatcher": []
     }
   ]
@@ -1665,7 +1665,7 @@ fi
 function Invoke-AndroidReview {
     param([string]$FilePath)
     
-    $skill = Get-Content "$env:USERPROFILE\.gemini\antigravity\skills\coding_style_conventions\SKILL.md" -Raw
+    $skill = Get-Content "$env:USERPROFILE\.gemini\antigravity\skills\coding-style-conventions\SKILL.md" -Raw
     $code = Get-Content $FilePath -Raw
     
     "$skill`n---`n$code" | llm "依照規範 Review 代碼"
@@ -1681,7 +1681,7 @@ Set-Alias -Name android-review -Value Invoke-AndroidReview
 ### Q1: Token 不夠怎麼辦？
 **A:** 
 - 只載入當下需要的 2-3 個技能
-- 使用 `android_skill_index` 的場景路由選擇組合
+- 使用 `android-skill-index` 的場景路由選擇組合
 - 對於 CLI 工具，使用 `-read` 而非 `/add`
 
 ### Q2: AI 沒有遵循規範怎麼辦？
