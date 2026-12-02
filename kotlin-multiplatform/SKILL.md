@@ -57,7 +57,7 @@ metadata:
 | SQLDelight | 2.x | 已支援 Kotlin 2.x |
 | kotlinx-coroutines | 1.9+ | Native dispatcher 改為 default `Dispatchers.IO` |
 | kotlinx-serialization | 1.7+ | json + protobuf |
-| Compose Multiplatform | 見 versions.md | iOS 穩定度以 JetBrains 官方公告為準（本庫 2026-12 未查證） |
+| Compose Multiplatform | 見 versions.md | iOS 自 1.8.0 起 Stable；Web 仍為 Beta |
 | AndroidX Lifecycle ViewModel | 2.8+（KMP） | commonMain 可用 |
 | Room | 2.7+ 支援 KMP；Room 3 另支援 JS / Wasm | iOS 端成熟度以官方 release notes 為準，評估後再用 |
 | AGP 9 | KMP 模組改用 Android-KMP library plugin（`com.android.kotlin.multiplatform.library`） | 內建 Kotlin 開啟時不能再和 `com.android.library` 併用；Android target 改寫在 `kotlin { android { } }`（[官方說明](https://developer.android.com/kotlin/multiplatform/plugin)） |
@@ -362,7 +362,7 @@ suspend fun loadAndProcess(): Result<List<User>> = withContext(Dispatchers.Defau
 | 動畫/手勢複雜 | ⚠️（部分 API 仍演進） | ✅ |
 | 團隊 iOS 熟悉度低 | ✅ | ❌ |
 
-CMP 1.7+ iOS 已 stable beta，但 `LazyColumn` performance、TextField imm 等仍與原生有差異；建議先在 internal app 試水。
+CMP iOS 自 1.8.0 起為 Stable，但 `LazyColumn` performance、TextField imm 等仍與原生有差異；建議先在 internal app 試水。
 
 ## Cross-Skill References
 

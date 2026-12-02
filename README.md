@@ -74,11 +74,20 @@ sh scripts/install.sh                     # macOS / Linux；加 --dry-run 只列
 | 目錄 | 會讀這個目錄的工具（依各家官方文件，2026-12 查證） |
 |------|------|
 | `~/.agents/skills/` | Codex、Gemini CLI、OpenCode、GitHub Copilot（VS Code / CLI）、Cursor、Roo Code、Devin（原 Windsurf） |
-| `~/.claude/skills/` | Claude Code（它不讀 `~/.agents/skills`）；Copilot、OpenCode 也會讀 |
+| `~/.claude/skills/` | Claude Code（它不讀 `~/.agents/skills`）；VS Code Copilot、OpenCode、Cursor 也會讀（Copilot CLI 不讀） |
 | `~/.gemini/config/skills/` | Antigravity（`~/.gemini` 存在時才安裝） |
 | `~/.cline/skills/` | Cline（`~/.cline` 存在時才安裝） |
 
-用複製而不是 symlink，是因為只有 Codex 官方文件明寫會跟隨 symlink，其他工具沒有說明。同時會讀兩個目錄的工具（如 Copilot、OpenCode）可能看到同名技能兩份，各工具如何去重官方沒有明寫。
+用複製而不是 symlink，是因為只有 Codex 官方文件明寫會跟隨 symlink，其他工具沒有說明。
+
+**同名技能會不會重複出現**：兩個目錄放的是同一份內容，重複只影響清單顯示，不影響技能行為。各工具官方文件的說法（2026-12-02 查證）：
+
+| 工具 | 同時讀 `~/.agents/skills` 與 `~/.claude/skills`？ | 同名時的行為 |
+|------|------|------|
+| OpenCode | 是 | 以 `.agents` 那份為準，不會重複 |
+| VS Code Copilot | 是 | 文件只寫到 Marketplace 安裝時兩份都會列出；一般情況未說明 |
+| Cursor | 是 | 文件未說明（其文件網址已轉到 docs.grok.com，內容待確認） |
+| Codex、Copilot CLI、Gemini CLI | 否，只讀 `.agents` | 不會重複 |
 
 ### 專案層級
 

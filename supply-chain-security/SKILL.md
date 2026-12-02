@@ -51,7 +51,7 @@ metadata:
 |------|------|----------|
 | OSV-Scanner | 依賴漏洞掃描 | Google 官方、覆蓋 OSV.dev DB、JVM/Maven 支援好 |
 | Dependabot | 自動 PR 升級 | 與 GitHub 整合最深 |
-| CycloneDX Gradle Plugin | SBOM 產生 | 業界主流、CycloneDX 1.5/SPDX 雙格式 |
+| CycloneDX Gradle Plugin | SBOM 產生 | 業界主流、輸出 CycloneDX JSON / XML（3.x 預設 schema 1.6）；SPDX 需另用 spdx-gradle-plugin |
 | SLSA GitHub Generator | Build provenance | SLSA Level 3，GitHub Actions 原生支援 |
 | Sigstore (cosign) | Keyless signing | 短壽命憑證、Rekor 透明日誌 |
 | FOSSA / Black Duck / ScanCode | License compliance | 商用 vs OSS 二選一 |
@@ -63,7 +63,7 @@ metadata:
 目標: <例：每月 release 附 SBOM + SLSA L3 provenance>
 依賴清單來源: gradle/libs.versions.toml
 SCA 工具: OSV-Scanner (CI), Dependabot (PR)
-SBOM 格式: CycloneDX 1.5 (生產), SPDX 2.3 (備用)
+SBOM 格式: CycloneDX 1.6 (生產), SPDX 2.3 (備用)
 簽章策略:
   - Upload key: AWS KMS (HSM-backed)
   - Distribution: Play App Signing
@@ -172,34 +172,40 @@ configurations.all {
 ## SBOM 生成（CycloneDX）
 
 ```kotlin
-// build.gradle.kts
+// app/build.gradle.kts
+import org.cyclonedx.gradle.CyclonedxDirectTask
+import org.cyclonedx.model.Component
+
 plugins {
-    alias(libs.plugins.cyclonedx)   // org.cyclonedx.bom
+    alias(libs.plugins.cyclonedx)   // org.cyclonedx.bom（3.x）
 }
 
-tasks.cyclonedxBom {
-    setIncludeConfigs(listOf("releaseRuntimeClasspath"))
-    setSkipConfigs(listOf("debugRuntimeClasspath"))
-    setOutputFormat("json")
-    setOutputName("sbom-${project.version}")
-    setSchemaVersion("1.5")
-    setProjectType("application")
+// 3.x 起設定改為 Gradle Property，舊版的 setIncludeConfigs()、setOutputFormat() 等 setter 已移除。
+// cyclonedxDirectBom 產生「單一模組」SBOM；cyclonedxBom 只負責彙整，沒有可設定的屬性。
+tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
+    // 只納入 release 的執行期依賴。名稱依 AGP 的 variant 命名，先用 ./gradlew :app:dependencies 確認存在
+    includeConfigs = listOf("releaseRuntimeClasspath")
+    skipConfigs = listOf("(?i).*test.*")
+    projectType = Component.Type.APPLICATION   // 預設是 LIBRARY，App 要明確設定
 }
+// 預設輸出 JSON + XML 到 app/build/reports/cyclonedx-direct/，schema 預設 CycloneDX 1.6
 ```
 
 CI 步驟：
 
 ```yaml
 - name: Generate SBOM
-  run: ./gradlew :app:cyclonedxBom
+  run: ./gradlew :app:cyclonedxDirectBom
 
 - name: Upload SBOM artifact
   uses: actions/upload-artifact@v4
   with:
-    name: sbom
-    path: app/build/reports/sbom-*.json
+    name: sbom-${{ github.ref_name }}
+    path: app/build/reports/cyclonedx-direct/bom.json
     retention-days: 365
 ```
+
+外掛若改套在 root 專案：每個子模組都會有 `cyclonedxDirectBom`，而彙整整個建置的 `cyclonedxBom` 只存在於 root（此時沒有 `:app:cyclonedxBom`），輸出在 `build/reports/cyclonedx/`。
 
 審計要求 SPDX 時用 `spdx-gradle-plugin` 並存兩份。
 
@@ -252,7 +258,7 @@ slsa-verifier verify-artifact app-release.aab \
   run: |
     cosign sign-blob \
       --bundle sbom.cosign.bundle \
-      app/build/reports/sbom-${VERSION}.json
+      app/build/reports/cyclonedx-direct/bom.json
 ```
 
 驗證者只需 cosign + repo 名，不需密鑰。
@@ -323,7 +329,7 @@ plugins {
 
 licenseReport {
     allowedLicensesFile = file("$rootDir/config/allowed-licenses.json")
-    filters = arrayOf(
+    filters = arrayOf<com.github.jk1.license.filter.DependencyFilter>(
         com.github.jk1.license.filter.LicenseBundleNormalizer()
     )
 }

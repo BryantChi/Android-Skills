@@ -330,18 +330,14 @@ JSON / PDF 適用同樣模式（PDF 取 normalize 後文字 + Roborazzi 視覺�
 ## 覆蓋率量化目標
 
 ```kotlin
-// koverage 報告（推薦 Kover 2.x）
+// koverage 報告（Kover 0.9.x；版本見 versions.md）
 plugins { alias(libs.plugins.kover) }   // org.jetbrains.kotlinx.kover
 
 kover {
     reports {
         verify {
             rule {
-                bound { minValue = 50 }                                        // overall
-            }
-            rule("Critical paths") {
-                filters { includes { classes("com.example.checkout.**", "com.example.auth.**") } }
-                bound { minValue = 80 }
+                minBound(50)   // overall；等同 bound { minValue = 50 }
             }
         }
     }
@@ -349,8 +345,10 @@ kover {
 ```
 
 ```bash
-./gradlew koverVerify   # 失敗則 CI 阻擋
+./gradlew koverVerify   # 失敗則 CI 阻擋；Android 依 build variant 分開檢查時用 koverVerifyDebug 等
 ```
+
+Kover 0.8.0 起 `rule` 內不能再放 `filters`（舊寫法會編譯失敗）。要對 critical path（例如 `com.example.checkout.**`）設更高門檻，改成另建一個報告 variant，在該 variant 的 `filters` 限縮類別範圍、再設自己的 `verify` 規則，用 `koverVerify<VariantName>` 執行；寫法見 [Kover 文件](https://kotlin.github.io/kotlinx-kover/gradle-plugin/)，官方未提供兩者合併的完整範例，套用前先在專案內跑一次確認。
 
 ## Cross-Skill References
 
