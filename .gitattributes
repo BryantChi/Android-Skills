@@ -1,0 +1,2 @@
+# shell 腳本一律用 LF：Windows 開了 core.autocrlf 時，取出檔案會轉成 CRLF，bash 會把行尾的 \r 當成指令的一部分而執行失敗
+*.sh text eol=lf
