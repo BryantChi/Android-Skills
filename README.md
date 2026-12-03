@@ -1,6 +1,6 @@
 # Android Skills 技能庫（2026-12）
 
-為資深 Android 工程師設計的跨工具 skill 集合，遵循 [Agent Skills 開放規格](https://agentskills.io/specification)，可在 Claude Code、Codex、Antigravity、OpenCode、Gemini CLI、GitHub Copilot、Cursor、Cline、Roo Code 等工具的 CLI 與圖形介面使用。
+為資深 Android 工程師設計的跨工具 skill 集合，遵循 [Agent Skills 開放規格](https://agentskills.io/specification)，可在 Claude Code、Codex、Antigravity、OpenCode、GitHub Copilot、Grok Build（原 Cursor）、Devin Desktop（原 Windsurf）、Cline、JetBrains Junie、Kiro 等工具的 CLI 與圖形介面使用（各工具教學見 [ANDROID_SKILLS_GUIDE.md](./ANDROID_SKILLS_GUIDE.md)）。
 
 版本基準統一記錄在 [`android-skill-index/references/versions.md`](./android-skill-index/references/versions.md)（查證日 2026-12-02；AGP 9、targetSdk 36、Kotlin 2.4 等）。
 
@@ -73,8 +73,8 @@ sh scripts/install.sh                     # macOS / Linux；加 --dry-run 只列
 
 | 目錄 | 會讀這個目錄的工具（依各家官方文件，2026-12 查證） |
 |------|------|
-| `~/.agents/skills/` | Codex、Gemini CLI、OpenCode、GitHub Copilot（VS Code / CLI）、Cursor、Roo Code、Devin（原 Windsurf） |
-| `~/.claude/skills/` | Claude Code（它不讀 `~/.agents/skills`）；VS Code Copilot、OpenCode、Cursor 也會讀（Copilot CLI 不讀） |
+| `~/.agents/skills/` | Codex、GitHub Copilot（VS Code / CLI）、OpenCode、Grok Build（原 Cursor）、Devin Desktop（原 Windsurf）、JetBrains Junie、Kiro CLI、Open Interpreter、Gemini CLI |
+| `~/.claude/skills/` | Claude Code（它不讀 `~/.agents/skills`）；OpenCode、Grok Build、JetBrains AI Assistant 的 Claude Agent、VS Code Copilot 舊的 Local harness 也會讀 |
 | `~/.gemini/config/skills/` | Antigravity（`~/.gemini` 存在時才安裝） |
 | `~/.cline/skills/` | Cline（`~/.cline` 存在時才安裝） |
 
@@ -85,9 +85,9 @@ sh scripts/install.sh                     # macOS / Linux；加 --dry-run 只列
 | 工具 | 同時讀 `~/.agents/skills` 與 `~/.claude/skills`？ | 同名時的行為 |
 |------|------|------|
 | OpenCode | 是 | 以 `.agents` 那份為準，不會重複 |
-| VS Code Copilot | 是 | 文件只寫到 Marketplace 安裝時兩份都會列出；一般情況未說明 |
-| Cursor | 是 | 文件未說明（其文件網址已轉到 docs.grok.com，內容待確認） |
-| Codex、Copilot CLI、Gemini CLI | 否，只讀 `.agents` | 不會重複 |
+| VS Code Copilot | 1.143 起預設的 Copilot harness：否；舊的 Local harness（預計 2027-02 移除）：是 | Local harness 下，文件只寫到 Marketplace 安裝時兩份都會列出 |
+| Grok Build（原 Cursor） | 是 | 文件未說明 |
+| Codex、Copilot CLI、Devin Desktop、Junie、Gemini CLI | 否，只讀 `.agents` | 不會重複 |
 
 ### 專案層級
 

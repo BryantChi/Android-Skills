@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $home_ = [Environment]::GetFolderPath('UserProfile')
 
-# 一律安裝：~/.agents/skills 是跨工具慣例目錄（Codex、Gemini CLI、OpenCode、Copilot、Cursor、Roo Code、Devin/Windsurf 會讀）；
+# 一律安裝：~/.agents/skills 是跨工具慣例目錄（Codex、Copilot、OpenCode、Grok Build、Devin Desktop、Junie、Kiro CLI 等會讀）；
 # ~/.claude/skills 給 Claude Code（Claude Code 不讀 ~/.agents/skills）。
 $targets = @(
     (Join-Path $home_ '.agents\skills'),

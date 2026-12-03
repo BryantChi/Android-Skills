@@ -1,8 +1,18 @@
 # Android Skills 完整使用教學
 
-這份指南詳細說明如何在各種 AI 工具中使用這 17 個 Android 技能（+ 1 個 `android-skill-index` 導航 = 18 個資料夾）。
+這份指南詳細說明如何在各種 AI 工具中使用這 17 個 Android 技能（含 `android-skill-index` 導航技能）。
 
-## 🆕 Latest Updates（2026-04）
+## 🆕 Latest Updates（2026-12）
+
+- 技能資料夾改為小寫連字號命名（例如 `android_skill_index` → `android-skill-index`），符合 [agentskills.io](https://agentskills.io) 開放規格，各家工具才能正確載入。
+- 新增安裝腳本 `scripts/install.ps1`、`scripts/install.sh`，一次裝到各工具的技能目錄。
+- 各工具教學依 2026-12-02 官方文件全面改寫，主要變動：
+  - **改名 / 取代**：Cursor → Grok Build、Windsurf → Devin Desktop（Cascade 已移除）、Gemini CLI → Antigravity CLI、Amazon Q Developer → Kiro
+  - **停止服務**：Roo Code（2026-05-15）；ChatGPT Custom GPT 將於 2026-12-11 退役
+  - **改為原生支援技能**：Open Interpreter（Rust 版）、Open WebUI、JetBrains Junie、Kiro
+  - **設定改變**：Codex 不再需要 `[features] skills = true`；Aider 的 `--sonnet` 等捷徑參數已棄用
+
+## 2026-04 重構紀錄
 
 本套 skill 在 2026-04 進行重構：
 
@@ -23,30 +33,17 @@
 
 1. [Skills 總覽](#skills-總覽)
 2. [通用使用原則](#通用使用原則)
-3. [各 AI 工具詳細教學](#各-ai-工具詳細教學)
-   - [Antigravity (Gemini CLI/VS Code)](#a-antigravity)
-   - [Cursor](#b-cursor)
-   - [Windsurf](#c-windsurf)
-   - [Roo Code (VS Code Extension)](#d-roo-code)
-   - [Cline (VS Code Extension)](#e-cline)
-   - [Aider (CLI)](#f-aider-cli)
-   - [Claude Code (CLI)](#g-claude-code-cli)
-   - [GitHub Copilot](#h-github-copilot)
-   - [Amazon Q Developer](#i-amazon-q-developer)
-   - [JetBrains AI Assistant](#j-jetbrains-ai-assistant)
-   - [Claude Web / Claude Projects](#k-claude-web)
-   - [ChatGPT / Custom GPT](#l-chatgpt)
-   - [Google AI Studio / Gemini](#m-google-ai-studio)
-   - [LLM CLI](#n-llm-cli)
-   - [Codex CLI (OpenAI)](#o-codex-cli-openai)
-   - [Gemini CLI (Google)](#p-gemini-cli-google)
-   - [OpenInterpreter](#q-openinterpreter)
-   - [Fabric](#r-fabric)
-   - [Ollama + Open WebUI](#s-ollama--open-webui)
-   - [OpenCode CLI (opencode.ai)](#t-opencode-cli-opencodeai)
-4. [場景導向完整範例](#場景導向完整範例)
-5. [進階整合技巧](#進階整合技巧)
-6. [常見問題](#常見問題)
+3. [安裝技能](#安裝技能)
+4. [各 AI 工具教學](#各-ai-工具教學)
+   - [三種支援程度](#三種支援程度)
+   - [總覽表](#總覽表)
+   - [原生支援技能的工具](#原生支援技能的工具)：Claude Code、Codex、GitHub Copilot、Antigravity、Gemini CLI、Grok Build（原 Cursor）、Devin Desktop（原 Windsurf）、Cline、OpenCode、JetBrains、Kiro（原 Amazon Q）、Open Interpreter、Open WebUI
+   - [上傳型：網頁版服務](#上傳型網頁版服務)：claude.ai、ChatGPT
+   - [不支援技能的工具](#不支援技能的工具)：Aider、LLM CLI、Fabric、Ollama、Google AI Studio
+   - [已停止服務：Roo Code](#已停止服務roo-code)
+5. [場景導向完整範例](#場景導向完整範例)
+6. [進階整合技巧](#進階整合技巧)
+7. [常見問題](#常見問題)
 
 ---
 
@@ -130,1331 +127,401 @@
 
 ---
 
-## 各 AI 工具詳細教學
+## 安裝技能
+
+在本 repo 根目錄執行安裝腳本，一次把 17 個技能複製到各工具會讀的目錄（指令與目錄對照見 [README 的安裝說明](./README.md)）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/install.ps1
+```
+
+```bash
+bash scripts/install.sh
+```
+
+腳本會裝到 `~/.agents/skills`、`~/.claude/skills`，以及（該工具已安裝時）`~/.gemini/config/skills`、`~/.cline/skills`。
+
+**注意**：腳本是「複製」不是「連結」。之後修改了 repo 裡的 SKILL.md，要重跑一次腳本，各工具才會讀到新版。
 
 ---
 
-### A. Antigravity (Gemini CLI / VS Code)
+## 各 AI 工具教學
 
-**契合度：⭐⭐⭐⭐⭐ (高)**
+> 查證日 2026-12-02。AI 工具改名、合併、停止服務非常頻繁，每個工具都附官方文件連結；與官方不一致時以官方為準。
 
-**注意**：Antigravity 官方來源尚未確認，以下為目前可用資訊整理；若有官方連結請提供以便更新。
+### 三種支援程度
 
-#### 安裝方式
+| 類型 | 意思 | 怎麼用 |
+|------|------|--------|
+| **原生支援** | 工具會自己掃描技能目錄，平常只讀每個技能的 `description`（一兩句說明），判斷任務相關時才載入整份 SKILL.md，所以很省 token | 跑完安裝腳本就能用：直接描述任務讓它自動觸發，或手動指定技能 |
+| **上傳型** | 網頁版服務，技能要打包上傳到帳號 | 上傳後自動觸發 |
+| **不支援** | 工具沒有技能機制 | 把 SKILL.md 當唯讀參考檔或 system prompt 餵進去，一次只餵 2–3 份 |
 
-```bash
-# CLI 安裝
-npm install -g @anthropic-ai/antigravity
+### 總覽表
 
-# VS Code Extension
-# 在 Extensions 中搜尋 "Antigravity" 並安裝
-```
-
-#### 技能存放位置
-
-```
-~/.gemini/antigravity/skills/
-├── android-skill-index/SKILL.md
-├── coding-style-conventions/SKILL.md
-├── project-bootstrapping/SKILL.md
-└── ... (共 17 個)
-```
-
-#### 使用方式 1：自動識別
-
-Antigravity 會自動掃描 `~/.gemini/antigravity/skills/` 目錄下的技能。
-在對話中直接提到技能名稱即可：
-
-```
-請根據 coding-style-conventions 技能，檢查這個檔案的命名規範
-```
-
-#### 使用方式 2：使用 `@` 符號引用
-
-```
-@coding-style-conventions 請幫我檢查目前開啟的檔案
-
-# 組合多個技能
-請同時參考：
-@coding-style-conventions
-@dependency-injection-mastery
-
-幫我建立一個 UserRepository
-```
-
-#### 使用方式 3：引用技能與程式碼
-
-```
-請對照 @data-layer-mastery 的 Offline-First 架構，
-檢視目前開啟的 UserRepository.kt 是否符合規範
-```
-
-#### 使用方式 4：場景導向
-
-```
-# 先諮詢 android-skill-index
-@android-skill-index 我要進行舊專案現代化，請推薦適合的技能組合
-
-# AI 會推薦：
-# - testing-legacy-strategies
-# - tech-stack-migration
-# - coding-style-conventions
-
-# 然後引用推薦的技能
-@testing-legacy-strategies @tech-stack-migration 
-請按照這兩份技能的指南，幫我重構 PaymentManager
-```
-
-#### 進階：Planning Mode
-
-Antigravity 支援 Planning Mode，適合複雜任務：
-
-```
-# 開啟 Planning Mode (在 VS Code 中)
-# 使用 task.md 追蹤進度
-
-請根據 @project-bootstrapping 建立一個完整的專案架構，
-使用 Planning Mode 先規劃再執行
-```
-
-#### 進階：使用 Workflows
-
-可以將常用流程存為 Workflow：
-
-```markdown
-<!-- .agent/workflows/android-review.md -->
----
-description: Android Code Review 流程
----
-
-1. 讀取 @coding-style-conventions 技能
-2. 檢查命名規範
-3. 檢查 Compose 相關規範
-4. 對照 Quick Checklist
-5. 生成報告
-```
-
-使用：
-```
-/android-review
-```
-
-#### 最佳實踐
-
-1. **技能已內建**：這些技能放在 `~/.gemini/antigravity/skills/`，Antigravity 會自動識別
-2. **使用場景路由**：先 `@android-skill-index` 獲取建議
-3. **組合使用**：同時引用 2-3 個相關技能
-4. **Checklist 驗收**：任務結束前要求使用 Quick Checklist
+| 工具 | 2026-12 現況 | 讀取的個人技能目錄 | 手動指定技能 | 安裝腳本涵蓋 |
+|------|-------------|--------------------|--------------|:---:|
+| Claude Code | 維護中 | `~/.claude/skills` | `/技能名` | ✅ |
+| Codex（CLI / IDE 擴充 / ChatGPT 桌面版） | 維護中；Codex App 於 2026-07-09 併入 ChatGPT 桌面版 | `~/.agents/skills` | `$技能名`、`/skills` | ✅ |
+| GitHub Copilot（VS Code / CLI） | 維護中；VS Code 舊 Local harness 預計 2027-02 移除 | `~/.copilot/skills`、`~/.agents/skills` | `/技能名` | ✅ |
+| Antigravity（App / IDE / CLI `agy`） | 維護中；已取代 Gemini CLI | `~/.gemini/config/skills` | `/技能名` | ✅ |
+| Gemini CLI | 2026-06-18 起由 Antigravity CLI 取代，只剩企業授權與付費 API key 用戶可用 | `~/.gemini/skills`、`~/.agents/skills` | 自動觸發（會跳同意提示） | ✅ |
+| Grok Build（原 Cursor） | 2026-11-30 改名 | `~/.agents/skills`、`~/.cursor/skills`、`~/.claude/skills` | `/` 選單 | ✅ |
+| Devin Desktop（原 Windsurf） | 2026-06-02 改名；Cascade 已移除 | `~/.config/devin/skills`、`~/.agents/skills` | `/技能名` | ✅ |
+| Cline | 維護中 | `~/.cline/skills`（不讀 `~/.agents`） | `/技能名` | ✅（需 `~/.cline` 已存在） |
+| OpenCode | V2 | `~/.config/opencode/skills`、`~/.claude/skills`、`~/.agents/skills` | `@技能ID` | ✅ |
+| JetBrains Junie | 維護中 | `~/.junie/skills`、`~/.agents/skills` | `/技能名`、`$技能名` | ✅ |
+| JetBrains AI Assistant | 技能只限 Claude Agent 與 Codex 兩個代理 | Claude Agent：`~/.claude/skills`；Codex 代理：`~/.codex/skills` | `$技能名` | 部分 |
+| Kiro（原 Amazon Q Developer） | Q Developer IDE 外掛 2027-04-30 停止支援；Q CLI 已改名 Kiro CLI | `~/.kiro/skills`；Kiro CLI 3.7.1+ 也讀 `~/.agents/skills` | `/技能名` | 部分 |
+| Open Interpreter | 已改寫為 Rust 版（基於 Codex） | `~/.agents/skills` | 見官方文件 | ✅ |
+| Open WebUI | 維護中 | 不讀本機目錄，需匯入 | `$技能名`、`/` 選單 | ❌ 手動匯入 |
+| claude.ai | 維護中 | 上傳 ZIP | 自動觸發 | ❌ 手動上傳 |
+| ChatGPT | Skills 限部分方案；Custom GPT 2026-12-11 退役 | 上傳 | 自動觸發，部分介面可用 `@` | ❌ 手動上傳 |
+| Aider、LLM CLI、Fabric、Ollama、Google AI Studio | 不支援技能 | — | 手動餵檔 | — |
+| Roo Code | **2026-05-15 已停止服務** | — | — | — |
 
 ---
 
-### B. Cursor
+### 原生支援技能的工具
 
-**契合度：⭐⭐⭐⭐⭐ (完美)**
+共通用法：直接描述任務，工具會依 `description` 自動挑技能；想指定時，用該工具的手動指定語法（見總覽表）。不確定該用哪些技能時，先叫 `android-skill-index`。
 
-官方文件：
-- https://geminicli.com/docs/
-- https://github.com/google-gemini/gemini-cli
-
-Cursor 是目前最適合使用這些技能的工具之一。
-
-官方下載與文件：
-- 下載：https://cursor.com/downloads
-- 文件：https://cursor.com/docs
-
-#### 環境設定
-
-1. **開啟 Cursor Settings** (`Ctrl/Cmd + ,`)
-2. **進入 Features > Rules**
-3. **新增 Project Rules**（可選）
-
-#### 方法 1：使用 `@` 符號直接引用
-
-```
-# 在 Chat 中輸入
-@coding-style-conventions
-
-# 然後輸入指令
-請依照這份規範，檢查目前開啟的檔案
-```
-
-#### 方法 2：引用多個技能
-
-```
-請同時參考以下規範：
-@coding-style-conventions
-@dependency-injection-mastery
-
-幫我建立一個符合規範的 UserRepository，使用 Hilt 注入
-```
-
-#### 方法 3：同時引用技能與程式碼
-
-```
-請對照 @data-layer-mastery 的 Offline-First 架構，
-檢視 @src/main/kotlin/data/UserRepository.kt 是否符合規範，
-並列出需要修改的地方
-```
-
-#### 方法 4：使用 Cursor Rules (自動套用)
-
-在專案根目錄建立 `.cursor/rules/android.mdc`：
-
-```markdown
----
-description: Android 開發規範
-globs: ["**/*.kt", "**/*.kts"]
----
-
-這是 Android 專案，請遵循以下規範：
-
-1. 命名規則：參考 @coding-style-conventions
-2. 架構設計：參考 @dependency-injection-mastery
-3. UI 開發：參考 @ui-ux-engineering
-```
-
-#### Cursor Composer 模式
-
-```
-# 適合大規模重構
-/composer
-
-請根據 @project-bootstrapping 的架構，
-幫我將這個 monolithic app 拆分成以下模組：
-- :core:common
-- :core:data
-- :core:ui
-- :feature:auth
-- :feature:home
-```
-
----
-
-### C. Windsurf
-
-**契合度：⭐⭐⭐⭐⭐ (完美)**
-
-Windsurf 的 Cascade 功能非常適合多步驟任務。
-
-官方下載與文件：
-- 下載：https://windsurf.com/download/editor
-- 入門：https://docs.windsurf.com/windsurf/getting-started.md
-
-補充：若使用外掛版，官方註記維護模式，優先使用 Windsurf Editor 或官方 JetBrains 外掛。
-
-#### 基本使用
-
-```
-# 開啟 Cascade (Cmd/Ctrl + L)
-
-@android-skill-index 我要進行舊專案現代化，請告訴我步驟
-
-# Cascade 會自動規劃多步驟任務
-```
-
-#### 引用技能進行任務
-
-```
-請根據 @testing-legacy-strategies：
-
-1. 分析 @src/main/kotlin/legacy/PaymentManager.kt
-2. 列出所有公開方法
-3. 為每個方法生成 Characterization Test
-4. 將測試檔案放在對應的 test 目錄
-```
-
-#### 使用 Windsurf Rules
-
-在 `.windsurf/rules.md` 中：
-
-```markdown
-# Android Project Rules
-
-當處理 Kotlin 檔案時：
-- 遵循 coding-style-conventions 中的命名規則
-- Compose 函數使用 PascalCase
-- ViewModel 使用 Hilt 注入
-
-當建立新模組時：
-- 參考 project-bootstrapping 的 Package Structure
-- 使用 Convention Plugins
-```
-
----
-
-### D. Roo Code
-
-**契合度：⭐⭐⭐⭐⭐ (完美)**
-
-VS Code Extension，支援多種 AI Provider。
-
-官方文件與安裝：
-- 文件：https://docs.roocode.com
-- 安裝：https://docs.roocode.com/getting-started/installing
-
-VS Code 擴充套件 ID：`RooVeterinaryInc.roo-cline`（官方名稱為 Roo Code）
-
-#### 安裝
-
-1. VS Code Extensions 搜尋 "Roo Code"
-2. 安裝並設定 API Key
-
-#### 使用方式
-
-```
-# 開啟 Roo Code Panel (Ctrl + Shift + P > Roo Code)
-
-# 引用技能
-請參考 @coding-style-conventions
-
-幫我重構這個檔案
-```
-
-#### 使用 Custom Instructions
-
-在 Roo Code 設定中加入：
-
-```
-當處理 Android/Kotlin 代碼時，請參考以下技能檔案：
-- ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
-- ~/.gemini/antigravity/skills/ui-ux-engineering/SKILL.md
-```
-
----
-
-### E. Cline
-
-**契合度：⭐⭐⭐⭐⭐ (完美)**
-
-VS Code Extension，支援自主執行任務。
-
-支援：VS Code、Cursor、JetBrains、VSCodium、Windsurf
-
-官方文件與安裝：
-- 文件：https://docs.cline.bot
-- 安裝：https://docs.cline.bot/getting-started/installing-cline
-
-安裝後需登入：https://app.cline.bot
-
-#### 安裝
-
-1. VS Code Extensions 搜尋 "Cline"
-2. 設定 API Key (支援 Claude, OpenAI, Gemini 等)
-
-#### 使用方式
-
-```
-# 開啟 Cline (Ctrl + Shift + P > Cline: Open)
-
-請讀取 ~/.gemini/antigravity/skills/project-bootstrapping/SKILL.md
-然後根據內容，在當前目錄建立一個新的 Android 模組骨架
-```
-
-#### 使用 .clinerules
-
-在專案根目錄建立 `.clinerules`：
-
-```
-# Android Development Rules
-
-When working with Kotlin files:
-1. Read and follow: ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
-2. For UI: ~/.gemini/antigravity/skills/ui-ux-engineering/SKILL.md
-3. For DI: ~/.gemini/antigravity/skills/dependency-injection-mastery/SKILL.md
-
-Always run Quick Checklist before completing a task.
-```
-
----
-
-### F. Aider (CLI)
-
-**契合度：⭐⭐⭐⭐⭐ (高效)**
-
-Terminal 愛好者的首選，功能強大。
-
-官方文件：
-- 安裝：https://aider.chat/docs/install.html
-- 使用：https://aider.chat/docs/usage.html
-
-#### 安裝
+#### Claude Code
 
 ```bash
-# 官方推薦（aider-install）
-python -m pip install aider-install
-aider-install
-
-# 或使用 pipx
-pipx install aider-chat
-```
-
-#### 設定環境變數
-
-```bash
-# ~/.bashrc 或 ~/.zshrc
-
-# Claude (推薦)
-export ANTHROPIC_API_KEY="your-key"
-
-# OpenAI
-export OPENAI_API_KEY="your-key"
-
-# Gemini
-export GEMINI_API_KEY="your-key"
-```
-
-#### 啟動方式
-
-```bash
-# 使用 Claude Sonnet (推薦，平衡性能與成本)
-aider --model claude-3-5-sonnet-20241022
-
-# 使用 Claude Opus (最強，成本高)
-aider --model claude-3-opus-20240229
-
-# 使用 GPT-4 Turbo
-aider --model gpt-4-turbo
-
-# 使用 GPT-4o
-aider --model gpt-4o
-
-# 使用 Gemini Pro
-aider --model gemini/gemini-1.5-pro-latest
-
-# 使用 DeepSeek (成本低)
-aider --model deepseek/deepseek-chat
-```
-
-#### 基本操作流程
-
-```bash
-# Step 1: 啟動 aider
-aider --model claude-3-5-sonnet-20241022
-
-# Step 2: 加入技能檔案到 Context (唯讀)
-/read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
-
-# Step 3: 加入要修改的程式碼 (可寫)
-/add app/src/main/kotlin/data/UserRepository.kt
-
-# Step 4: 下達指令
-請依照 coding-style-conventions 的規範重構 UserRepository，
-特別注意命名規則和 Compose 相關的命名
-```
-
-#### 重要指令大全
-
-```bash
-# 檔案管理
-/add <file>          # 加入可編輯的檔案
-/read <file>         # 加入唯讀檔案 (適合技能)
-/drop <file>         # 移除檔案
-/ls                  # 列出目前載入的檔案
-
-# 模式切換
-/architect           # 切換 Architect 模式 (先規劃再執行)
-/code                # 切換回 Code 模式
-
-# 執行控制
-/undo                # 撤銷上一次修改
-/diff                # 顯示差異
-/commit              # 提交變更
-/clear               # 清除對話
-
-# 設定
-/model <name>        # 切換模型
-/tokens              # 顯示 Token 使用量
-```
-
-#### 進階：場景 C 完整流程
-
-```bash
-# Step 1: 啟動並載入技能
-aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/testing-legacy-strategies/SKILL.md \
-  --read ~/.gemini/antigravity/skills/tech-stack-migration/SKILL.md
-
-# Step 2: 加入目標檔案
-/add app/src/main/kotlin/legacy/PaymentManager.kt
-/add app/src/test/kotlin/legacy/PaymentManagerTest.kt
-
-# Step 3: 建立 Characterization Tests
-依照 testing-legacy-strategies 的指南，
-為 PaymentManager 的所有公開方法建立 Characterization Tests
-
-# Step 4: 執行測試確認
-/run ./gradlew test --tests "PaymentManagerTest"
-
-# Step 5: 進行遷移
-測試全部通過了。
-現在依照 tech-stack-migration 的 RxJava → Flow 對照表，
-將 PaymentManager 中的 Observable 改為 Flow
-
-# Step 6: 再次測試
-/run ./gradlew test --tests "PaymentManagerTest"
-
-# Step 7: 使用 Checklist 驗收
-請對照 coding-style-conventions 的 Quick Checklist，
-確認修改後的代碼符合所有規範
-```
-
-#### Aider 設定檔
-
-建立 `~/.aider.conf.yml`：
-
-```yaml
-# 預設模型
-model: claude-3-5-sonnet-20241022
-
-# 自動載入規範
-read:
-  - ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
-
-# Git 設定
-auto-commits: true
-dirty-commits: true
-
-# 編輯器設定
-editor: code --wait
-```
-
-#### 建立 Shell Alias
-
-```bash
-# ~/.bashrc 或 ~/.zshrc
-
-# 快速啟動 + 載入 Android 技能
-alias aider-android='aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md \
-  --read ~/.gemini/antigravity/skills/dependency-injection-mastery/SKILL.md'
-
-# 專門用於 Code Review
-alias aider-review='aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md \
-  --read ~/.gemini/antigravity/skills/deep-performance-tuning/SKILL.md'
-
-# 專門用於舊專案
-alias aider-legacy='aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/legacy-rapid-expansion/SKILL.md \
-  --read ~/.gemini/antigravity/skills/tech-stack-migration/SKILL.md'
-```
-
----
-
-### G. Claude Code (CLI)
-
-**契合度：⭐⭐⭐⭐⭐ (完美)**
-
-Anthropic 官方的 Agentic CLI 工具，支援 Skills 系統。
-
-#### 安裝
-
-```bash
-# 官方安裝指南
-# https://code.claude.com/docs/en/setup
-
-# 依官方安裝指南進行安裝
-```
-
-註：Homebrew 套件名為 `fabric-ai`，如需 `fabric` 指令可自行設 alias。
-
-註：官方文件標示 npm 安裝方式已 deprecated，請以官方安裝指南為主。
-
-#### Skills 位置
-
-```
-~/.claude/skills/
-├── coding-style-conventions/
-│   └── SKILL.md
-├── data-layer-mastery/
-│   └── SKILL.md
-└── ... (共 17 個 Android skills)
-```
-
-#### 使用方式 1：Slash Command（直接呼叫）
-
-Skill 的 `name` 會自動成為 slash command：
-
-```bash
-# 啟動
-claude
-
-# 使用 slash command 直接呼叫 skill
-> /coding-style-conventions
-> 請檢查這段 Kotlin 代碼的命名規範
-
-# 多個 skill 組合
-> /coding-style-conventions
-> /dependency-injection-mastery
-> 幫我建立一個 UserRepository
-```
-
-#### 使用方式 2：自動識別
-
-Claude 會根據 skill 的 `description` 自動判斷是否載入：
-
-```bash
-> 請檢查這段 Kotlin 代碼的命名規範
-# Claude 自動識別並載入 coding-style-conventions skill
-```
-
-#### 使用方式 3：動態 Context（進階）
-
-使用 `! command` 語法注入動態資料：
-
-```bash
-# 在 SKILL.md 中可以使用
-! gh pr diff        # 注入 GitHub PR 差異
-! cat package.json  # 注入檔案內容
-```
-
-#### 進階：停用 Skills
-
-```bash
-# 啟動時停用所有 skills
-claude --disable-slash-commands
-```
-
----
-
-### H. GitHub Copilot
-
-**契合度：⭐⭐⭐⭐⭐ (完美 - 2026 支援 Agent Skills)**
-
-2026 年的 GitHub Copilot 支援 Agent Skills 和多層級 Instructions。
-
-官方文件：
-- 安裝：https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-extension
-- 入門：https://docs.github.com/en/copilot/get-started/quickstart
-
-#### Skills 位置（2026 新功能）
-
-Copilot 現在支援類似 Claude Code 的 Agent Skills：
-
-```
-.github/
-├── copilot-instructions.md      # Workspace 全域指令
-├── instructions/                # 檔案特定指令
-│   ├── kotlin.instructions.md   # Kotlin 檔案適用
-│   └── compose.instructions.md  # Compose 檔案適用
-└── skills/                      # Agent Skills (2026)
-    ├── coding-style-conventions/
-    │   └── SKILL.md
-    └── ...
-```
-
-#### 方法 1：Workspace Instructions（自動套用）
-
-建立 `.github/copilot-instructions.md`：
-
-```markdown
-# Android 專案規範
-
-## Kotlin Coding Style
-- Class/Interface: PascalCase
-- Function/Variable: camelCase
-- Constants: SCREAMING_SNAKE_CASE
-- @Composable: PascalCase
-
-## Architecture
-- 使用 Clean Architecture
-- ViewModel 使用 Hilt @HiltViewModel
-- Repository 實作 SSOT 模式
-
-## Compose
-- Modifier 作為第一個可選參數
-- 使用 collectAsStateWithLifecycle
-```
-
-#### 方法 2：File-Specific Instructions（2026）
-
-建立 `.github/instructions/kotlin.instructions.md`：
-
-```markdown
----
-applyTo: "**/*.kt"
----
-處理 Kotlin 檔案時，請遵循 coding-style-conventions 技能的規範。
-```
-
-#### 方法 3：使用 @workspace 引用
-
-```
-@workspace 請根據 .github/skills/coding-style-conventions/SKILL.md，
-檢查目前檔案的命名規範
-```
-
-#### 方法 4：Open Tab Context
-
-1. **開啟 SKILL.md 作為 Tab**
-2. **使用 Copilot Chat**：
-```
-參考我開啟的技能文件，檢查這段代碼
-```
-
-#### 方法 5：Copilot Edits
-
-```
-# 開啟 Copilot Edits (Ctrl + Shift + I)
-請根據 #file:SKILL.md 中的規範，
-重構 #file:UserRepository.kt
-```
-
----
-
-### I. Amazon Q Developer
-
-**契合度：⭐⭐⭐⭐ (良好)**
-
-官方入口：
-- AI Studio：https://aistudio.google.com/
-- API Key：https://aistudio.google.com/apikey
-- Gemini API Docs：https://ai.google.dev/gemini-api/docs
-
-AWS 官方的 AI Coding Assistant。
-
-官方入門：
-- https://aws.amazon.com/q/developer/getting-started/
-
-登入方式：Builder ID 或 IAM Identity Center（依官方入門頁為準）
-
-#### 使用方式
-
-```
-# 在 Chat 中使用 @file 引用
-請參考 @file:.gemini/antigravity/skills/coding-style-conventions/SKILL.md
-幫我檢查這段代碼
-```
-
----
-
-### J. JetBrains AI Assistant
-
-**契合度：⭐⭐⭐⭐ (良好)**
-
-Android Studio / IntelliJ IDEA 的原生 AI。
-
-官方文件與外掛：
-- 使用說明：https://www.jetbrains.com/help/idea/ai-assistant.html
-- 外掛：https://plugins.jetbrains.com/plugin/22282-jetbrains-ai-assistant
-
-#### 方法 1：透過 Chat
-
-1. **開啟 AI Assistant (Alt + Enter > AI)**
-2. **在 Chat 中貼入技能內容**
-
-```
-請依照以下規範進行 Code Review：
-
-[貼入 SKILL.md 內容]
-
-現在請檢查這段代碼...
-```
-
-#### 方法 2：Custom Prompts
-
-在 Settings > AI Assistant > Custom Prompts：
-
-```
-Name: Android Style Check
-Prompt: 
-依照以下 Kotlin 命名規範檢查選中的代碼：
-- Class: PascalCase
-- Function: camelCase
-- Constants: SCREAMING_SNAKE_CASE
-- Composable: PascalCase
-列出所有違規項目。
-```
-
----
-
-### K. Claude Web
-
-**契合度：⭐⭐⭐⭐ (良好)**
-
-使用 Claude Projects 可大幅提升體驗。
-
-官方文件：
-- Getting started：https://support.claude.com/en/articles/8114491-getting-started-with-claude
-- Projects：https://support.claude.com/en/articles/9517075-what-are-projects
-
-備註：Projects 為官方功能，免費帳號最多 5 個 Projects（依官方說明為準）。
-
-#### 方法 1：Claude Projects (推薦)
-
-1. **建立 Project** (claude.ai > Projects > New)
-2. **命名為 "Android Development"**
-3. **上傳所有 SKILL.md 到 Project Knowledge**
-4. **設定 Project Instructions**：
-
+# macOS / Linux / WSL
+curl -fsSL https://claude.ai/install.sh | bash
 ```
-你是一位資深 Android 工程師。
-在回答問題時，請優先參考 Project Knowledge 中的技能文件。
-每次程式碼產出後，請對照相關技能的 Quick Checklist 驗收。
-```
-
-5. **在對話中使用**：
-
-```
-請參考 coding-style-conventions 技能，
-幫我審查以下 Kotlin 代碼：
-
-```kotlin
-[貼上代碼]
-```
-```
-
-#### 方法 2：一般對話
-
-```
-# System Prompt 區塊
-你是一位資深 Android 工程師。請依照以下規範進行開發：
-
----
-[貼入 SKILL.md 完整內容]
----
-
-# User Prompt
-現在請幫我...
-```
-
----
-
-### L. ChatGPT
-
-**契合度：⭐⭐⭐ (手動)**
-
-官方文件：
-- Projects：https://help.openai.com/en/articles/10169521-projects-in-chatgpt
-- macOS App：https://help.openai.com/en/articles/9275200-downloading-the-chatgpt-macos-app
-- Android App：https://help.openai.com/en/articles/8167604-how-to-find-and-install-the-chatgpt-android-app-on-the-google-play-store
-
-#### 方法 1：Custom GPT (推薦)
-
-1. **ChatGPT Plus > Explore GPTs > Create**
-2. **配置**：
-   - Name: Android Senior Engineer
-   - Instructions: 貼入 `android-skill-index/SKILL.md` 內容
-   - Knowledge: 上傳所有 SKILL.md 檔案
-
-3. **使用**：
-```
-請參考 coding-style-conventions，檢查以下代碼...
-```
-
-注意：Android App 請確認發行者為 OpenAI。
-
-#### 方法 2：一般對話
-
-```
-# 在對話開頭設定 Context
-請扮演資深 Android 工程師，依照以下規範：
-
-[貼入 SKILL.md 內容]
-
----
-
-現在請幫我...
-```
-
----
-
-### M. Google AI Studio / Gemini
-
-**契合度：⭐⭐⭐⭐ (良好)**
-
-#### 方法 1：System Instructions
-
-1. **開啟 AI Studio（網頁版）**
-2. **取得 API Key（需要登入）**
-3. **設定 System Instructions**：
-
-```
-你是資深 Android 工程師。
-請遵循以下開發規範：
-
-[貼入技能內容]
-```
-
-#### 方法 2：上傳檔案
-
-1. **點擊 📎 圖示**
-2. **上傳 SKILL.md 檔案**
-3. **下達指令**：
-
-```
-請依照上傳的規範文件，檢查以下代碼...
-```
-
----
-
-### N. LLM CLI
-
-**契合度：⭐⭐⭐⭐⭐ (高效)**
-
-Simon Willison 開發的強大 CLI 工具。
-
-#### 安裝
-
-```bash
-pip install llm
-
-# 或使用 pipx
-pipx install llm
-
-# 或使用 uv
-uv tool install llm
-
-# 或使用 Homebrew
-brew install llm
-
-# 安裝 Claude plugin
-llm install llm-claude-3
-
-# 設定 API Key
-llm keys set anthropic
-```
-
-#### 基本使用
-
-```bash
-# 單一技能
-cat ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md | \
-llm "根據這份規範，給我一個標準的 Kotlin ViewModel 範例"
-
-# 多個技能組合
-cat ~/.gemini/antigravity/skills/project-bootstrapping/SKILL.md \
-    ~/.gemini/antigravity/skills/dependency-injection-mastery/SKILL.md | \
-llm "根據這兩份技能，幫我設計一個 Feature Module 的架構"
-```
-
-#### 搭配程式碼
-
-```bash
-# 讀取規範 + 程式碼，進行 Review
-cat ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md \
-    ./app/src/main/kotlin/UserRepository.kt | \
-llm "請依照第一份文件的規範，Review 第二份的程式碼"
-```
-
-#### 建立 Alias
-
-```bash
-# ~/.bashrc
-alias android-check='function _ac() { 
-  cat ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md "$1" | \
-  llm "依照規範檢查程式碼，列出問題"
-}; _ac'
-
-# 使用
-android-check ./UserRepository.kt
-```
-
----
-
-### O. Codex CLI (OpenAI)
-
-**契合度：⭐⭐⭐⭐⭐ (完美)**
-
-OpenAI 官方的 Agentic Coding CLI，支援 Skills 系統。
-
-官方文件：
-- https://developers.openai.com/codex/cli
-- https://github.com/openai/codex
-
-#### 安裝
-
-```bash
-# npm
-npm install -g @openai/codex
-
-# Homebrew
-brew install --cask codex
-```
-
-#### Skills 位置
-
-```
-~/.codex/skills/
-├── coding-style-conventions/
-│   └── SKILL.md
-├── data-layer-mastery/
-│   └── SKILL.md
-└── ... (共 17 個 Android skills)
-```
-
-#### 啟用 Skills 功能
-
-```bash
-# 啟動時啟用 skills
-codex --enable skills
-
-# 或在 ~/.codex/config.toml 中設定
-# [features]
-# skills = true
-```
-
-#### 使用方式 1：$ 符號引用 Skill
-
-```bash
-# 啟動
-codex --enable skills
-
-# 使用 $ 符號引用 skill
-> $coding-style-conventions 請檢查這段 Kotlin 代碼
-
-# 多個 skill
-> $coding-style-conventions $dependency-injection-mastery 
-> 幫我建立一個 UserRepository
-```
-
-#### 使用方式 2：/skills 指令
-
-```bash
-# 列出可用 skills
-> /skills
-
-# 查看特定 skill 詳情
-> /skills coding-style-conventions
-```
-
-#### 使用方式 3：自動識別
-
-Codex 會根據 skill 的 `description` 自動判斷：
-
-```bash
-> 請檢查這段代碼的命名規範
-# Codex 自動識別並載入相關 skill
-```
-
----
-
-### P. Gemini CLI (Google)
-
-**契合度：⭐⭐⭐⭐⭐ (完美)**
-
-Google 官方的 Agentic CLI，支援 Agent Skills 系統。
-
-#### 安裝
-
-```bash
-# npx（免安裝）
-npx @google/gemini-cli
-
-# npm
-npm install -g @google/gemini-cli
-
-# Homebrew
-brew install gemini-cli
-
-# MacPorts
-sudo port install gemini-cli
-```
-
-#### Skills 位置
-
-```
-~/.gemini/skills/
-├── coding-style-conventions/
-│   └── SKILL.md
-├── data-layer-mastery/
-│   └── SKILL.md
-└── ... (共 17 個 Android skills)
-```
-
-#### 啟用 Agent Skills（首次需要）
-
-```bash
-# 啟動 Gemini CLI
-gemini
-
-# 開啟設定
-> /settings
-
-# 搜尋 "Skills" → 開啟 "Agent Skills" → 按 Esc 儲存
-```
-
-#### 使用方式 1：/skills 管理指令
-
-```bash
-# 列出所有 skills
-> /skills list
-
-# 啟用特定 skill
-> /skills enable coding-style-conventions
-
-# 停用特定 skill
-> /skills disable coding-style-conventions
-
-# 重新載入 skills（新增 skill 後使用）
-> /skills reload
-```
-
-#### 使用方式 2：自動識別（需確認）
-
-Gemini 會根據 skill 的 `description` 自動判斷，但會詢問確認：
-
-```bash
-> 請檢查這段 Kotlin 代碼的命名規範
-
-# Gemini 提示：
-# 「偵測到相關 skill: coding-style-conventions
-#   是否要啟用此 skill？(Y/n)」
-
-> Y
-# skill 載入後繼續執行
-```
-
-#### 使用方式 3：明確引用
-
-```bash
-> 使用 coding-style-conventions skill 來檢查代碼
-```
-
----
-
-### Q. OpenInterpreter
-
-**契合度：⭐⭐⭐⭐ (良好)**
-
-可以自主執行任務的 AI。
-
-官方文件：
-- https://docs.openinterpreter.com/
-- 安裝：https://docs.openinterpreter.com/getting-started/setup
-
-建議 Python 版本：3.10 / 3.11
-
-#### 安裝
-
-```bash
-pip install open-interpreter
-```
-
-#### 使用
-
-```bash
-# 啟動
-interpreter
-
-# 載入技能
->>> 請讀取並記住這個檔案的規範：~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
-
-# 下達任務
->>> 現在請掃描 ./app/src/main/kotlin 下所有 .kt 檔案，
-    找出不符合命名規範的地方，生成報告
-```
-
----
-
-### R. Fabric
-
-**契合度：⭐⭐⭐⭐ (良好)**
-
-Daniel Miessler 開發的 AI Pattern 系統。
-
-官方文件：
-- https://github.com/danielmiessler/Fabric
-
-#### 安裝
-
-```bash
-# macOS/Linux
-curl -fsSL https://raw.githubusercontent.com/danielmiessler/Fabric/main/scripts/install | bash
 
+```powershell
 # Windows PowerShell
-iwr https://raw.githubusercontent.com/danielmiessler/Fabric/main/scripts/install.ps1 -useb | iex
-
-# Homebrew
-brew install fabric-ai
+irm https://claude.ai/install.ps1 | iex
 ```
 
-#### 建立 Android Pattern
+- **技能目錄**：個人 `~/.claude/skills/`，專案 `.claude/skills/`。Claude Code **不讀** `~/.agents/skills`，所以安裝腳本另外裝一份到這裡。
+- **使用**：`/coding-style-conventions 檢查目前開啟的檔案`，或直接描述任務讓它自動觸發。
+- **帳號同步**：用同一個帳號登入時，claude.ai 已啟用的技能會自動同步到 `~/.claude/skills/synced/`（v2.1.273 起）。
+- **專案規則檔**：`CLAUDE.md`；v2.1.277 起，找不到 `CLAUDE.md` 時會改讀 `AGENTS.md`。
+- **官方文件**：<https://code.claude.com/docs/en/skills>
 
-```bash
-# 建立 pattern 目錄
-mkdir -p ~/.config/fabric/patterns/android_review
-
-# 建立 system.md
-cat > ~/.config/fabric/patterns/android_review/system.md << 'EOF'
-# IDENTITY and PURPOSE
-
-你是資深 Android 工程師，專門進行 Code Review。
-
-# STEPS
-
-1. 讀取輸入的 Kotlin 代碼
-2. 依照以下規範檢查
-3. 列出所有違規項目
-4. 提供修正建議
-
-# RULES
-
-## Naming
-- Class/Interface: PascalCase
-- Function/Variable: camelCase  
-- Constants: SCREAMING_SNAKE_CASE
-- @Composable: PascalCase
-
-## Compose
-- Modifier 為第一個可選參數
-- 使用 remember 管理狀態
-
-# OUTPUT
-
-以 Markdown 格式輸出報告
-EOF
-```
-
-#### 使用
-
-```bash
-# Review 單一檔案
-cat ./UserRepository.kt | fabric --pattern android_review
-
-# Review 多個檔案
-find ./app/src -name "*.kt" -exec cat {} \; | fabric --pattern android_review
-```
-
----
-
-### S. Ollama + Open WebUI
-
-**契合度：⭐⭐⭐⭐ (本地運行)**
-
-完全本地運行，適合敏感專案。
-
-官方文件：
-- Ollama Quickstart：https://docs.ollama.com/quickstart
-- Open WebUI：https://docs.openwebui.com/
-
-#### 安裝 Ollama
-
-```bash
-# macOS/Linux
-curl -fsSL https://ollama.com/install.sh | sh
-
-# 下載模型
-ollama run gemma3
-```
-
-#### 安裝 Open WebUI
-
-```bash
-docker run -d -p 3000:8080 \
-  -v open-webui:/app/backend/data \
-  -e OLLAMA_BASE_URL=http://host.docker.internal:11434 \
-  ghcr.io/open-webui/open-webui:main
-```
-
-#### 使用
-
-1. **開啟 http://localhost:3000**
-2. **上傳 SKILL.md 到 Documents**
-3. **在對話中使用**：
-
-```
-請參考已上傳的 coding-style-conventions 文件，
-檢查以下代碼...
-```
-
----
-
-### T. OpenCode CLI (opencode.ai)
-
-**契合度：⭐⭐⭐⭐⭐ (完美 - 強大的 Agentic CLI)**
-
-OpenCode 是 opencode.ai 的官方 CLI 工具，提供 TUI 介面與本地模型支援。
-
-官方文件：
-- https://opencode.ai/
-- https://opencode.ai/docs
-- https://github.com/anomalyco/opencode
-
-#### 安裝
+#### Codex（OpenAI）
 
 ```bash
 # macOS / Linux
-curl -fsSL https://opencode.ai/install | bash
+curl -fsSL https://chatgpt.com/codex/install.sh | sh
+# 或用 npm
+npm install -g @openai/codex
 ```
 
-#### 基本操作
+```powershell
+# Windows
+powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
+```
+
+- **技能目錄**：個人 `~/.agents/skills/`；專案 `.agents/skills/`（從目前資料夾一路往上找到 repo 根目錄）。
+- **使用**：輸入 `$android-skill-index` 提及技能，`/skills` 列出全部技能；也會自動觸發。**已不需要**舊教學的 `[features] skills = true` 設定。
+- **介面**：CLI、IDE 擴充（VS Code 等），以及新版 ChatGPT 桌面版裡的 Codex 分頁（原 Codex App 已於 2026-07-09 併入）。
+- **專案規則檔**：`AGENTS.md`；全域 `~/.codex/AGENTS.md`。
+- **官方文件**：<https://learn.chatgpt.com/docs/build-skills>（舊網址 developers.openai.com/codex 會自動轉到這裡）
+
+#### GitHub Copilot（VS Code / Copilot CLI）
+
+- **安裝**：
+  - VS Code：點狀態列的 Copilot 圖示 →「Use AI Features」→ 登入（沒有訂閱會自動加入免費方案）。
+  - CLI：`npm install -g @github/copilot`，或 `winget install GitHub.Copilot`、`brew install --cask copilot-cli`。
+- **技能目錄**：個人 `~/.copilot/skills/`、`~/.agents/skills/`；專案 `.github/skills/`、`.agents/skills/`（CLI 另外讀 `.claude/skills/`）。
+- **VS Code 的轉換期**：1.143 起新工作階段預設用「Copilot harness」（和 Copilot CLI 共用同一套執行環境）。舊的 Local harness 才會讀 `~/.claude/skills`，預計 2027-02 移除；`*.prompt.md` 提示檔在新 harness 不再讀取，要改寫成技能。
+- **使用**：自動觸發，或 `/技能名`；CLI 用 `/skills list`、`/skills reload` 管理。
+- **專案規則檔**：`.github/copilot-instructions.md`、`AGENTS.md`；只套用到特定檔案的規則放 `.github/instructions/*.instructions.md`，用 `applyTo` 指定範圍。
+- **官方文件**：<https://code.visualstudio.com/docs/agents/reference/agent-skills-reference>、<https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills>
+
+#### Antigravity（Google）
+
+- **安裝**：App / IDE 從 <https://antigravity.google/download> 下載；CLI（指令 `agy`）：
 
 ```bash
-# 啟動並初始化專案 (建立 AGENTS.md)
-opencode
-> /init
+# macOS / Linux
+curl -fsSL https://antigravity.google/cli/install.sh | bash
 ```
 
-#### 技能使用
-
-請依官方文件設定技能路徑與使用方式，確保與 OpenCode 版本一致。
-
-#### Plan Mode (規劃模式)
-
-OpenCode 的強項在於先規劃再執行：
-
-1. 按 `Tab` 切換到 **Plan Mode**
-2. 輸入指令：
+```powershell
+# Windows
+irm https://antigravity.google/cli/install.ps1 | iex
 ```
-請根據 @project-bootstrapping 的架構，
-規劃一個 MVVM + Clean Architecture 的模組結構
+
+- **技能目錄**：全域 `~/.gemini/config/skills/`；專案 `.agents/skills/`（舊的 `.agent/skills` 仍相容）。IDE 也相容舊路徑 `~/.gemini/antigravity/skills/`，也就是本指南舊版使用的路徑。
+- **使用**：自動觸發，或 `/技能名`；CLI 新增技能後執行 `/skills reload`。
+- **專案規則檔**：`AGENTS.md`、`GEMINI.md`、`.agents/rules/*.md`。`rules/` 裡的檔案**必須**有 `trigger` frontmatter，否則會被默默忽略。
+- **從 Gemini CLI 遷移**：專案層級的 `.gemini/skills/` 要手動搬到 `.agents/skills/`；舊 extensions 用 `agy plugin import gemini` 轉換。
+- **官方文件**：<https://antigravity.google/docs/skills>
+
+#### Gemini CLI（已被 Antigravity CLI 取代）
+
+- **現況**：2026-06-18 起由 Antigravity CLI 取代。Google AI Pro / Ultra 訂閱者與免費個人用戶已不能使用；Gemini Code Assist 企業授權與付費 API key 用戶仍可用。**新使用者請直接用 Antigravity。**
+- **技能目錄**：`~/.gemini/skills/` 或 `~/.agents/skills/`；同一層級同名時 `.agents` 優先。
+- **使用**：預設啟用；模型要用技能時會跳出同意提示；用 `/skills list|enable|disable|reload` 管理。
+- **專案規則檔**：`GEMINI.md`。
+- **官方文件**：<https://geminicli.com/docs/cli/skills/>
+
+#### Grok Build（原 Cursor）
+
+- **現況**：SpaceX 於 2026-08 完成收購 Cursor，2026-11-30 改名 Grok Build；桌面版改稱 Grok Build desktop app，Cursor CLI 改為 Grok Build TUI（指令 `grok`）。改名資訊來自 cursor.com 首頁與官方論壇，官方公告頁本次查證時無法讀取。
+- **安裝**：桌面版 <https://cursor.com/download>；TUI：`curl -fsSL https://x.ai/cli/unified/install.sh | bash`
+- **技能目錄**：個人 `~/.agents/skills/`、`~/.cursor/skills/`，並相容 `~/.claude/skills/`、`~/.codex/skills/`；TUI 另讀 `~/.grok/skills/`。
+- **使用**：自動觸發，或輸入 `/` 從選單挑技能。舊教學的 `@技能名` 寫法官方文件沒有提到。
+- **專案規則檔**：`.cursor/rules/*.mdc`（只認 `.mdc` 副檔名，放 `.md` 會被忽略）、`AGENTS.md`。
+- **官方文件**：<https://docs.grok.com/build/agents-window/skills>
+
+#### Devin Desktop（原 Windsurf）
+
+- **現況**：2026-06-02 改名；原本的 Cascade 已在 v3.9.19 移除，改由 Devin Local 擔任代理。指令 `surf` 改為 `devin-desktop`（舊指令仍可用）。
+- **安裝**：<https://devin.ai/download>
+- **技能目錄**：個人 `~/.config/devin/skills/`、`~/.agents/skills/`；專案 `.devin/skills/`、`.agents/skills/`（舊的 `.windsurf/skills/` 仍會讀）。
+- **使用**：自動觸發，或 `/技能名`。
+- **專案規則檔**：`AGENTS.md`、`.devin/rules/*.md`（用 frontmatter 的 `trigger` 決定何時套用：`always_on`、`glob`、`model_decision`、`manual`）；舊的 `.windsurf/rules/`、`.windsurfrules` 仍會匯入。
+- **官方文件**：<https://docs.devin.ai/desktop/cascade/skills>
+
+#### Cline
+
+- **安裝**：VS Code 擴充商店搜尋「Cline」；CLI 用 `npm install -g cline`，再執行 `cline auth`。
+- **技能目錄**：個人 `~/.cline/skills/`（**不讀** `~/.agents/skills`）；專案 `.cline/skills/`、`.claude/skills/`。同名時個人層級優先。
+- **安裝腳本提醒**：腳本只在 `~/.cline` 已存在時才裝到 Cline。若輸出沒有列出 `~/.cline/skills`，先手動建立 `~/.cline` 資料夾再重跑。
+- **使用**：自動觸發，或 `/技能名`；Skills 面板可以個別開關每個技能。
+- **專案規則檔**：`.clinerules/` 資料夾、`AGENTS.md`。
+- **官方文件**：<https://docs.cline.bot/features/skills>
+
+#### OpenCode
+
+```bash
+curl -fsSL https://opencode.ai/v2/install | bash
+# 或
+npm install -g @opencode/cli
 ```
-3. 確認計畫後，切換回 **Build Mode** 讓 AI 執行
 
-#### 最佳實踐
+- **現況**：已進入 V2；舊 npm 套件名 `opencode-ai` 已不在官方 README，照舊指令可能裝到 V1。
+- **技能目錄**：個人 `~/.config/opencode/skills/`、`~/.claude/skills/`、`~/.agents/skills/`；兩邊有同名技能時以 `.agents` 那份為準。技能 ID 取自資料夾路徑。
+- **使用**：自動觸發，或在提示裡寫 `@技能ID`。內建 `plan` agent 只規劃不改檔，用 **Shift+Tab** 切換（或 `/agents`）。
+- **專案規則檔**：`AGENTS.md`；沒有時改讀 `CLAUDE.md`。
+- **官方文件**：<https://opencode.ai/docs/skills>
 
-1. **利用 AGENTS.md**：可以在專案內定義專屬 Agent，預載入常用 Skills。
-2. **本地模型整合**：配合 @release-automation 中的隱私規範，可完全使用本地模型以避免敏感資料外洩。
+#### JetBrains（Junie / AI Assistant）
+
+- **Junie**（JetBrains 的編碼代理，官方建議在 IDE 的 AI Chat 裡選用）：
+  - CLI 安裝：`curl -fsSL https://junie.jetbrains.com/install.sh | bash`
+  - 技能目錄：`~/.junie/skills/`、`~/.agents/skills/`；專案 `.junie/skills/`、`.agents/skills/`。
+  - 使用：自動觸發，或 `/技能名`、`$技能名`。
+  - 規則檔：`AGENTS.md`、`.junie/AGENTS.md`。
+- **AI Assistant 2026.3**：
+  - 技能只支援 Claude Agent 與 Codex 兩個代理。Claude Agent 讀 `~/.claude/skills/`（腳本已涵蓋）；Codex 代理讀 `~/.codex/skills/`（腳本**沒有**裝到這裡，要用時手動複製）。專案層級用 `.agents/skills/`。
+  - 使用：自動觸發，或 `$技能名`；在 Settings | Tools | AI Assistant | Skills 管理。
+  - 規則檔：`.aiassistant/rules/*.md`。
+- **官方文件**：<https://junie.jetbrains.com/docs/agent-skills.html>、<https://www.jetbrains.com/help/ai-assistant/agent-skills.html>
+
+#### Kiro（原 Amazon Q Developer）
+
+- **現況**：Amazon Q Developer 的 IDE 外掛 2027-04-30 停止支援，而且不支援技能；Q Developer CLI 已改名 Kiro CLI（指令 `kiro-cli`，舊版用 `q update` 升級）。
+- **安裝 Kiro CLI**：`curl -fsSL https://cli.kiro.dev/install | bash`
+- **技能目錄**：`~/.kiro/skills/`、專案 `.kiro/skills/`；Kiro CLI 3.7.1 起也讀 `~/.agents/skills/`。Kiro IDE 是否讀 `~/.agents/skills` 官方沒寫，不確定時手動複製到 `~/.kiro/skills/`。
+- **使用**：自動觸發，或 `/技能名`。自訂 agent 預設不載入技能，要在它的 `resources` 欄位加上 `skill://` 路徑。
+- **專案規則檔**：`.kiro/steering/*.md`（舊的 `.amazonq/rules` 仍會讀）、`AGENTS.md`。
+- **官方文件**：<https://kiro.dev/docs/skills/>
+
+#### Open Interpreter
+
+- **現況**：主 repo 已改寫為 Rust 版（基於 Codex），原 Python 版移交社群維護。`pip install open-interpreter` 只會裝到 2024 年就停止更新的 0.4.3。
+- **安裝**：
+
+```bash
+# macOS / Linux
+curl -fsSL https://www.openinterpreter.com/install | sh
+```
+
+```powershell
+# Windows
+irm https://www.openinterpreter.com/install.ps1 | iex
+```
+
+- **技能目錄**：個人 `~/.agents/skills/`、專案 `.agents/skills/`；也讀 `AGENTS.md`。安裝後輸入 `i` 或 `interpreter` 啟動。
+- **官方文件**：<https://github.com/openinterpreter/open-interpreter>
+
+#### Open WebUI（搭配 Ollama 等本地模型）
+
+- **匯入技能**：Workspace > Skills，可匯入 `.md`、`.zip` 或整個資料夾。
+- **使用**：在 Workspace > Models 把技能綁定到某個模型；或聊天時輸入 `$`、`/`，或從 + 選單挑技能。
+- **注意**：要做到「只在需要時才載入整份技能」，模型必須開啟 native function calling 等功能；沒開的話，選中的技能會整份塞進 system prompt。本地小模型 context 有限，一次只綁 1–2 個技能。
+- **官方文件**：<https://docs.openwebui.com/features/workspace/skills>
+
+---
+
+### 上傳型：網頁版服務
+
+#### claude.ai
+
+1. Settings > Capabilities 開啟「Code execution and file creation」（新介面叫「Create and edit files」）。
+2. 把技能資料夾壓成 ZIP。ZIP 最上層必須就是技能資料夾，且資料夾名稱要和 `name` 一致：
+
+```powershell
+Compress-Archive -Path coding-style-conventions -DestinationPath coding-style-conventions.zip
+```
+
+3. Customize > Skills →「+」→「Create skill」→「Upload a skill」，選擇 ZIP。
+
+- 所有方案（Free、Pro、Max、Team、Enterprise 等）都可用，上傳後自動觸發。
+- 本 repo 的 frontmatter 只用規格允許的欄位，符合上傳要求。
+- 用同一帳號登入的 Claude Code 會自動同步已啟用的技能。
+- **官方文件**：<https://support.claude.com/en/articles/12512180-use-skills-in-claude>
+
+#### ChatGPT
+
+- **上傳技能**：側邊欄 Plugins → Skills 分頁 → Add → Upload from your computer。上傳後會先掃描，結果可能是「Needs Review」或「Blocked」。
+- **適用方案**：說明中心列的是 Business、Enterprise、Healthcare、Edu，沒有列 Plus、Pro。
+- **官方說法不一致**：說明中心說技能會自動使用；learn.chatgpt.com 則說單獨的技能只能在 ChatGPT 桌面版與 Codex 使用、包成 plugin 才能在網頁和手機用，並可用 `@` 選技能。請以你的方案與介面實際顯示為準。
+- **Custom GPT 將於 2026-12-11 退役**（FedRAMP 與核准延期的 Enterprise 工作區延到 2027-02-28）。舊教學「用 Custom GPT 模擬技能」的做法已不適用；官方遷移方式是轉成 plugin，GPT 的 instructions 會變成 plugin 裡的一個技能。
+- **官方文件**：<https://help.openai.com/en/articles/20001066-skills-in-chatgpt>、<https://help.openai.com/en/articles/20001519-custom-gpt-retirement-and-migration-faq>
+
+---
+
+### 不支援技能的工具
+
+原則：只餵當下需要的 2–3 份 SKILL.md，並以「唯讀」方式提供，避免 AI 去改技能檔。
+
+#### Aider
+
+```bash
+# 安裝
+python -m pip install aider-install
+aider-install
+
+# 啟動時以唯讀方式載入技能
+aider --model sonnet \
+  --read ~/.agents/skills/testing-legacy-strategies/SKILL.md \
+  --read ~/.agents/skills/tech-stack-migration/SKILL.md
+```
+
+- **對話中追加技能**：`/read ~/.agents/skills/coding-style-conventions/SKILL.md`（唯讀）。`/add` 是加入「可編輯」的檔案，用在要修改的程式碼，不要用來載入技能。
+- **每次都自動載入**：在 `.aider.conf.yml` 寫 `read: [<技能路徑>/coding-style-conventions/SKILL.md]`。Aider 不會自動讀 `AGENTS.md`，也要用 `read:` 指定。
+- **模型參數**：`--sonnet`、`--opus`、`--4o`、`--deepseek` 這類捷徑已棄用（而且仍指向舊模型），改用 `--model sonnet`、`--model opus`。
+- **官方文件**：<https://aider.chat/docs/usage/conventions.html>
+
+#### LLM CLI（simonw/llm）
+
+```bash
+pipx install llm
+llm install llm-anthropic     # 舊外掛名 llm-claude-3 已封存
+
+# 技能當 system prompt，程式碼當附加內容
+llm --sf ~/.agents/skills/coding-style-conventions/SKILL.md \
+    -f app/src/main/kotlin/com/example/UserRepository.kt \
+    "依照規範 review 這個檔案，只列出不符合的地方"
+```
+
+- `--sf`（system fragment）把檔案當 system prompt；`-f` 把檔案當一般內容附加，可以重複多次；`-s` 只接受直接寫的字串，不能放檔案。
+- 用 uv、pipx、brew 升級 llm 會清掉用 `llm install` 裝的外掛，官方建議改用 `llm install -U llm` 升級。
+- **官方文件**：<https://llm.datasette.io/en/stable/usage.html>
+
+#### Fabric
+
+- **安裝**：`brew install fabric-ai`（裝好的指令名是 `fabric-ai`，可加 `alias fabric='fabric-ai'`）、`winget install danielmiessler.Fabric`。
+- **把技能做成自訂 pattern**（pattern 是 Fabric 的提示詞範本）：先執行 `fabric --setup`，在 Tools 選單的 Custom Patterns 指定一個目錄，再把 SKILL.md 複製成該目錄下的 `system.md`：
+
+```bash
+mkdir -p ~/my-custom-patterns/android-review
+cp ~/.agents/skills/coding-style-conventions/SKILL.md ~/my-custom-patterns/android-review/system.md
+cat app/src/main/kotlin/com/example/UserRepository.kt | fabric --pattern android-review
+```
+
+- 自訂 pattern 不會被 `--updatepatterns` 覆蓋，同名時優先於內建 pattern。
+- **官方文件**：<https://github.com/danielmiessler/Fabric>
+
+#### Ollama
+
+Ollama 本身不支援技能，有三種用法：
+
+1. **搭配 Open WebUI**（原生支援技能，見上方）。
+2. **讓支援技能的工具改用 Ollama 的模型**：`ollama launch` 可讓 Claude Code、Codex、OpenCode 等工具使用本地模型，技能仍由那些工具載入。
+3. **用 Modelfile 做專用模型**：把一份 SKILL.md 的內容寫進 `SYSTEM`。
+
+```
+FROM <模型名稱>
+SYSTEM """
+（貼上 coding-style-conventions/SKILL.md 的內容）
+"""
+```
+
+```bash
+ollama create android-review -f ./Modelfile
+ollama run android-review
+```
+
+- **官方文件**：<https://docs.ollama.com/modelfile>
+
+#### Google AI Studio
+
+- 不支援技能。把 SKILL.md 的內容貼到右上角 Run settings 面板的 System Instructions。
+- **官方文件**：<https://aistudio.google.com/docs/ai-studio-quickstart>
+
+---
+
+### 已停止服務：Roo Code
+
+Roo Code 的 VS Code 擴充於 2026-05-15 停止服務，官方 GitHub repo 已封存。官方建議改用 Cline 或社群分支 ZooCode。改用 Cline 時，技能目錄是 `~/.cline/skills/`（見上方 Cline 段落）。
 
 ---
 
 ## 場景導向完整範例
 
-### 場景 A：從零建立新專案 (完整流程)
+以下提示詞在任何原生支援技能的工具都能用。寫成 `/技能名` 的地方代表「手動指定技能」，請換成你的工具的語法：
 
-#### 使用 Cursor
+- Claude Code、Copilot、Antigravity、Devin Desktop、Cline、Junie、Kiro：`/技能名`
+- Codex：`$技能名`
+- OpenCode：`@技能ID`
+- Grok Build：輸入 `/` 從選單挑
+
+工具支援自動觸發時，也可以不指定技能，直接描述任務。
+
+### 場景 A：從零建立新專案
+
+#### 在原生支援技能的工具中
 
 ```
 Step 1: 規劃
-@android-skill-index 我要建立一個新的電商 App，
-需要 Auth, Product, Cart, Checkout 四個功能，
+/android-skill-index 我要建立一個新的電商 App，
+需要 Auth、Product、Cart、Checkout 四個功能，
 請告訴我應該使用哪些技能和步驟
 
 Step 2: 專案骨架
-@project-bootstrapping 請建立完整的專案結構，包含：
+/project-bootstrapping 請建立完整的專案結構，包含：
 - build-logic/ 目錄
-- Convention Plugins (android-library, compose-feature)
+- Convention Plugins（android-library、compose-feature）
 - Version Catalog
 - 模組結構
 
 Step 3: 規範設定
-@coding-style-conventions 請設定：
+/coding-style-conventions 請設定：
 - Detekt 配置
 - Ktlint 配置
 - .editorconfig
 
 Step 4: Design System
-@ui-ux-engineering 請建立基礎 Design System：
-- Color Scheme (Light/Dark)
+/ui-ux-engineering 請建立基礎 Design System：
+- Color Scheme（Light / Dark）
 - Typography
 - Spacing Tokens
 - 基礎 Components
 
 Step 5: 驗收
-請對照所有使用到的技能的 Quick Checklist，
-確認專案設定完整
+請對照所有使用到的技能的 Quick Checklist，確認專案設定完整
 ```
 
 #### 使用 Aider
 
 ```bash
 # 啟動
-aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/android-skill-index/SKILL.md \
-  --read ~/.gemini/antigravity/skills/project-bootstrapping/SKILL.md \
-  --read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md \
-  --read ~/.gemini/antigravity/skills/ui-ux-engineering/SKILL.md
+aider --model sonnet \
+  --read ~/.agents/skills/android-skill-index/SKILL.md \
+  --read ~/.agents/skills/project-bootstrapping/SKILL.md \
+  --read ~/.agents/skills/coding-style-conventions/SKILL.md \
+  --read ~/.agents/skills/ui-ux-engineering/SKILL.md
 
 # 執行
 我要建立一個電商 App 專案，請依照載入的技能：
@@ -1467,16 +534,16 @@ aider --model claude-3-5-sonnet-20241022 \
 
 ---
 
-### 場景 C：舊專案現代化 (完整流程)
+### 場景 C：舊專案現代化
 
 #### 使用 Aider
 
 ```bash
 # Step 1: 啟動
-aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/testing-legacy-strategies/SKILL.md \
-  --read ~/.gemini/antigravity/skills/tech-stack-migration/SKILL.md \
-  --read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md
+aider --model sonnet \
+  --read ~/.agents/skills/testing-legacy-strategies/SKILL.md \
+  --read ~/.agents/skills/tech-stack-migration/SKILL.md \
+  --read ~/.agents/skills/coding-style-conventions/SKILL.md
 
 # Step 2: 分析目標
 /add app/src/main/kotlin/legacy/PaymentManager.kt
@@ -1505,21 +572,21 @@ aider --model claude-3-5-sonnet-20241022 \
 /run ./gradlew test --tests "*PaymentManagerTest*"
 
 # Step 7: 程式碼風格
-依照 coding-style-conventions 的 Quick Checklist 檢查最終代碼
+依照 coding-style-conventions 的 Quick Checklist 檢查最終程式碼
 ```
 
 ---
 
-### 場景 G：AI-assisted CI / Quality Gates (完整流程)
+### 場景 G：AI-assisted CI / Quality Gates
 
 #### 使用 Aider
 
 ```bash
 # Step 1: 啟動並載入技能
-aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md \
-  --read ~/.gemini/antigravity/skills/release-automation/SKILL.md \
-  --read ~/.gemini/antigravity/skills/testing-legacy-strategies/SKILL.md
+aider --model sonnet \
+  --read ~/.agents/skills/coding-style-conventions/SKILL.md \
+  --read ~/.agents/skills/release-automation/SKILL.md \
+  --read ~/.agents/skills/testing-legacy-strategies/SKILL.md
 
 # Step 2: 建立 CI Gate
 請建立 CI Gate：lint、detekt、unit test、assemble
@@ -1530,49 +597,49 @@ aider --model claude-3-5-sonnet-20241022 \
 
 ---
 
-### 場景 H：Performance-by-default (完整流程)
+### 場景 H：Performance-by-default
 
-#### 使用 Cursor
+#### 在原生支援技能的工具中
 
 ```
 Step 1: 設定效能基準
-@deep-performance-tuning 請建立 Baseline Profile 與 Macrobenchmark
+/deep-performance-tuning 請建立 Baseline Profile 與 Macrobenchmark
 
 Step 2: 新專案預設
-@project-bootstrapping 請將效能量測流程納入專案骨架
+/project-bootstrapping 請將效能量測流程納入專案骨架
 
 Step 3: CI Gate
-@release-automation 將效能門檻納入 CI Gate
+/release-automation 將效能門檻納入 CI Gate
 ```
 
 ---
 
-### 場景 I：Observability-first (完整流程)
+### 場景 I：Observability-first
 
-#### 使用 Cursor
+#### 在原生支援技能的工具中
 
 ```
 Step 1: 指標與事件
-@observability-strategy 請定義關鍵流程與事件欄位
+/observability-strategy 請定義關鍵流程與事件欄位
 
-Step 2: Crash/ANR
-@crash-monitoring 建立 Crashlytics 與 ANR 告警
+Step 2: Crash / ANR
+/crash-monitoring 建立 Crashlytics 與 ANR 告警
 
 Step 3: 效能指標
-@deep-performance-tuning 加入效能量測與回歸規則
+/deep-performance-tuning 加入效能量測與回歸規則
 ```
 
 ---
 
-### 場景 J：Supply Chain Security (完整流程)
+### 場景 J：Supply Chain Security
 
 #### 使用 Aider
 
 ```bash
 # Step 1: 依賴治理
-aider --model claude-3-5-sonnet-20241022 \
-  --read ~/.gemini/antigravity/skills/supply-chain-security/SKILL.md \
-  --read ~/.gemini/antigravity/skills/release-automation/SKILL.md
+aider --model sonnet \
+  --read ~/.agents/skills/supply-chain-security/SKILL.md \
+  --read ~/.agents/skills/release-automation/SKILL.md
 
 # Step 2: SCA + Gate
 請建立依賴掃描與風險門檻，納入 CI
@@ -1580,59 +647,58 @@ aider --model claude-3-5-sonnet-20241022 \
 
 ---
 
-### 場景 K：Compose-first + Legacy Interop (完整流程)
+### 場景 K：Compose-first + Legacy Interop
 
-#### 使用 Cursor
+#### 在原生支援技能的工具中
 
 ```
 Step 1: 互通策略
-@tech-stack-migration 請設計 Compose/View 共存策略
+/tech-stack-migration 請設計 Compose / View 共存策略
 
 Step 2: UI 規範
-@ui-ux-engineering 建立 Design System 與 a11y 驗收
+/ui-ux-engineering 建立 Design System 與 a11y 驗收
 
 Step 3: 舊專案橋接
-@legacy-rapid-expansion 設計 Bridge 與 Feature Toggle
+/legacy-rapid-expansion 設計 Bridge 與 Feature Toggle
 ```
 
 ---
 
-### 場景 L：多模組擴展與導航治理 (完整流程)
+### 場景 L：多模組擴展與導航治理
 
-#### 使用 Cursor
+#### 在原生支援技能的工具中
 
 ```
 Step 1: 模組骨架
-@project-bootstrapping 請規劃模組與 Convention Plugins
+/project-bootstrapping 請規劃模組與 Convention Plugins
 
 Step 2: DI 邊界
-@dependency-injection-mastery 建立 API/impl 分離
+/dependency-injection-mastery 建立 API / impl 分離
 
 Step 3: 導航治理
-@navigation-patterns 設計跨模組導航介面
+/navigation-patterns 設計跨模組導航介面
 ```
 
 ---
 
 ## 進階整合技巧
 
+以下範例用 LLM CLI（見上方「不支援技能的工具」）呼叫模型，每次執行都會產生 API 費用。
+
 ### 1. Git Pre-commit Hook
 
 ```bash
 #!/bin/bash
 # .git/hooks/pre-commit
+# 對 staged 的 Kotlin 檔案做 AI review。
+# 只會印出意見，不會擋下 commit：llm 只有執行失敗才回傳非 0，不會因為「發現問題」而失敗。
+SKILL=~/.agents/skills/coding-style-conventions/SKILL.md
+STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep '\.kt$')
 
-# 取得 staged 的 Kotlin 檔案
-STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep "\.kt$")
-
-if [ -n "$STAGED" ]; then
-  echo "Running AI Code Review..."
-  
-  for file in $STAGED; do
-    cat ~/.gemini/antigravity/skills/coding-style-conventions/SKILL.md "$file" | \
-    llm "依照規範快速檢查，只回報嚴重問題" || exit 1
-  done
-fi
+for file in $STAGED; do
+  echo "== AI review: $file"
+  llm --sf "$SKILL" -f "$file" "依照規範快速檢查，只回報嚴重問題"
+done
 ```
 
 ### 2. VS Code Task
@@ -1644,31 +710,27 @@ fi
     {
       "label": "Android: Code Review",
       "type": "shell",
-      "command": "cat ${workspaceFolder}/.gemini/antigravity/skills/coding-style-conventions/SKILL.md ${file} | llm '依照規範 Review 代碼'",
+      "command": "llm --sf ${userHome}/.agents/skills/coding-style-conventions/SKILL.md -f ${file} '依照規範 Review 程式碼'",
       "problemMatcher": []
     },
     {
       "label": "Android: Generate Tests",
-      "type": "shell", 
-      "command": "aider --model claude-3-5-sonnet-20241022 --read ${workspaceFolder}/.gemini/antigravity/skills/testing-legacy-strategies/SKILL.md ${file} --message '為這個類別生成 Characterization Tests'",
+      "type": "shell",
+      "command": "aider --model sonnet --read ${userHome}/.agents/skills/testing-legacy-strategies/SKILL.md ${file} --message '為這個類別生成 Characterization Tests'",
       "problemMatcher": []
     }
   ]
 }
 ```
 
-### 3. PowerShell 函數 (Windows)
+### 3. PowerShell 函數（Windows）
 
 ```powershell
-# $PROFILE
-
+# 放進 $PROFILE
 function Invoke-AndroidReview {
     param([string]$FilePath)
-    
-    $skill = Get-Content "$env:USERPROFILE\.gemini\antigravity\skills\coding-style-conventions\SKILL.md" -Raw
-    $code = Get-Content $FilePath -Raw
-    
-    "$skill`n---`n$code" | llm "依照規範 Review 代碼"
+    $skill = "$env:USERPROFILE\.agents\skills\coding-style-conventions\SKILL.md"
+    llm --sf $skill -f $FilePath "依照規範 Review 程式碼"
 }
 
 Set-Alias -Name android-review -Value Invoke-AndroidReview
@@ -1678,93 +740,31 @@ Set-Alias -Name android-review -Value Invoke-AndroidReview
 
 ## 常見問題
 
-### Q1: Token 不夠怎麼辦？
-**A:** 
-- 只載入當下需要的 2-3 個技能
-- 使用 `android-skill-index` 的場景路由選擇組合
-- 對於 CLI 工具，使用 `-read` 而非 `/add`
+### Q1：Token 不夠怎麼辦？
+- 原生支援技能的工具平常只讀 `description`，需要時才載入整份 SKILL.md，本身就很省 token。
+- 不支援技能的工具，一次只餵 2–3 份；用 `android-skill-index` 的場景路由挑組合。
+- Aider 用 `--read` / `/read`（唯讀）載入技能，不要用 `/add`。
 
-### Q2: AI 沒有遵循規範怎麼辦？
-**A:** 
-- 在指令最後加上：「請逐一對照 Quick Checklist」
-- 分步驟執行，每步驟驗證
-- 明確指定要參考的章節
+### Q2：AI 沒有遵循規範怎麼辦？
+- 在指令最後加上：「請逐一對照 Quick Checklist」。
+- 分步驟執行，每一步都驗證。
+- 明確指定要參考的章節。
 
-### Q3: 如何更新技能內容？
-**A:** 
-- 直接編輯對應的 SKILL.md
-- 所有工具會自動讀取最新版本
-- 建議使用 Git 追蹤變更
+### Q3：如何更新技能內容？
+1. 編輯 repo 裡對應的 SKILL.md（建議用 Git 追蹤變更）。
+2. 重跑安裝腳本：腳本是「複製」，各工具目錄裡的副本不會自動更新。
+3. claude.ai、ChatGPT、Open WebUI 這類上傳型服務，要重新上傳。
 
-### Q4: 哪個工具最推薦？
-**A:** 
-- **Gemini 使用者**: Antigravity / Gemini CLI (技能已內建)
-- **Claude 使用者**: Claude Code CLI (使用 /skill_name)
-- **OpenAI 使用者**: Codex CLI (使用 $skill_name)
-- **最佳體驗**: Cursor / Windsurf
-- **CLI 愛好者**: Aider / OpenCode CLI
-- **完全本地**: Ollama + Open WebUI
-- **團隊共享**: Claude Projects
+### Q4：哪個工具最推薦？
+- **Claude 使用者**：Claude Code
+- **OpenAI 使用者**：Codex（CLI 或 ChatGPT 桌面版的 Codex 分頁）
+- **GitHub / VS Code 使用者**：GitHub Copilot
+- **Google 使用者**：Antigravity（Gemini CLI 已被取代）
+- **JetBrains 使用者**：Junie
+- **圖形化 AI IDE**：Grok Build（原 Cursor）、Devin Desktop（原 Windsurf）、Cline
+- **開源 CLI**：OpenCode
+- **完全本地**：Ollama + Open WebUI
+- **團隊共享**：把需要的技能放進專案 repo 的 `.agents/skills/`（Claude Code 另放 `.claude/skills/`），或上傳到 claude.ai
 
----
-
-## 快速參考卡
-
-```
-┌───────────────────────────────────────────────────────────────────────┐
-│                    Android Skills 快速使用 (2026)                      │
-├───────────────────────────────────────────────────────────────────────┤
-│                        🔥 CLI 工具 (Native Skills)                     │
-├───────────────────────────────────────────────────────────────────────┤
-│ CLAUDE CODE    │ /skill_name (Slash Command)                         │
-│ CODEX CLI      │ $skill_name (需 --enable skills)                    │
-│ GEMINI CLI     │ /skills list, /skills enable (需開啟 Agent Skills)  │
-├───────────────────────────────────────────────────────────────────────┤
-│                        🖥️ Agentic IDE                                  │
-├───────────────────────────────────────────────────────────────────────┤
-│ ANTIGRAVITY    │ @skill_name (技能已內建，自動識別)                    │
-│ CURSOR         │ @skill_name                                         │
-│ WINDSURF       │ @skill_name 在 Cascade 中                            │
-│ ROO CODE       │ @~/.gemini/skills/xxx/SKILL.md                      │
-│ CLINE          │ 請讀取 ~/.claude/skills/xxx/SKILL.md                 │
-├───────────────────────────────────────────────────────────────────────┤
-│                        🔧 其他 CLI 工具                                │
-├───────────────────────────────────────────────────────────────────────┤
-│ AIDER          │ /read ~/.claude/skills/xxx/SKILL.md                 │
-│ OPENCODE CLI   │ @skill_name (TUI)                                   │
-│ LLM CLI        │ cat SKILL.md | llm "指令"                           │
-│ FABRIC         │ cat code.kt | fabric --pattern android_review       │
-├───────────────────────────────────────────────────────────────────────┤
-│                        🌐 Web / IDE                                    │
-├───────────────────────────────────────────────────────────────────────┤
-│ COPILOT        │ Open Tab + @workspace                               │
-│ CLAUDE WEB     │ Projects > Knowledge 上傳                            │
-│ CHATGPT        │ Custom GPT > Knowledge 上傳                          │
-│ OLLAMA         │ Open WebUI > Documents 上傳                          │
-└───────────────────────────────────────────────────────────────────────┘
-```
-
-註：各工具的技能載入指令以官方文件為準，若版本差異請依官方更新。
-
-### Skills 安裝位置對照
-
-```
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                    2026 CLI Skills 標準位置                                    │
-├───────────────────────────────────────────────────────────────────────────────┤
-│ OpenCode CLI  │ Windows: %USERPROFILE%\AppData\Roaming\opencode\agents          │
-│               │ macOS/Linux: ~/.opencode/agents                                 │
-│ Claude Code   │ Windows: %USERPROFILE%\.claude\skills\<skill-name>\SKILL.md      │
-│               │ macOS/Linux: ~/.claude/skills/<skill-name>/SKILL.md             │
-│ Codex CLI     │ Windows: %USERPROFILE%\.codex\skills\<skill-name>\SKILL.md       │
-│               │ macOS/Linux: ~/.codex/skills/<skill-name>/SKILL.md              │
-│ Gemini CLI    │ Windows: %USERPROFILE%\.gemini\skills\<skill-name>\SKILL.md      │
-│               │ macOS/Linux: ~/.gemini/skills/<skill-name>/SKILL.md             │
-│ Antigravity   │ Windows: %USERPROFILE%\.gemini\antigravity\skills                │
-│               │ macOS/Linux: ~/.gemini/antigravity/skills                        │
-└───────────────────────────────────────────────────────────────────────────────┘
-```
-
-簡短說明：若你的 CLI 已內建 skills 機制，請把對應的 skill 目錄放到以上標準位置；若版本不同，請以官方文件為準並保留此表作為預設值。
-
-
+### Q5：同一個技能在清單裡出現兩次？
+安裝腳本同時裝到 `~/.agents/skills` 與 `~/.claude/skills`，同時讀兩個目錄的工具可能列出兩份。兩份內容完全相同，只影響清單顯示。各工具的處理方式見 [README](./README.md)。
