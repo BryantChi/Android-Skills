@@ -1,12 +1,21 @@
 ---
 name: crash-monitoring
-description: "Android Crash / ANR / 結構化日誌的實作層：Firebase Crashlytics 安裝與 mapping 上傳、Custom Keys、崩潰前同步收尾、自寫 ANR Watchdog、Memory Warning、Timber、Play Console 與 Firebase 警報聯動。使用時機：安裝或設定 Crashlytics、捕捉 ANR、接結構化日誌、設定崩潰警報等實作工作時；指標與 SLO 設計改用 observability-strategy。"
+description: "Android Crash / ANR / 結構化日誌的實作層：Firebase Crashlytics 安裝與 mapping 上傳、Custom Keys、崩潰前同步收尾、主執行緒阻塞 Watchdog、Memory Warning、Timber、Play Console 與 Firebase 警報聯動。使用時機：安裝或設定 Crashlytics、捕捉 ANR、接結構化日誌、設定崩潰警報等實作工作時；指標與 SLO 設計改用 observability-strategy。"
 metadata:
   display-name: "Crash Monitoring"
   legacy-id: "crash_monitoring"
 ---
 
 # Crash Monitoring
+
+## 與官方 Android Skills 的分工
+
+本技能負責 Crashlytics 安裝與接線、自訂事件與結構化日誌、警報聯動的實作。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| ANR 靜態審查與 trace 診斷 | `anr-audit-and-fix` |
+| R8 keep 規則檢查與多餘規則清理 | `r8-analyzer` |
 
 ## Instructions
 
@@ -17,7 +26,7 @@ metadata:
 - Scenario D：效能問題排查
 - Scenario E：發布前監控準備
 - 規劃 Custom Keys，以及致命崩潰前的同步收尾
-- 自寫 ANR Watchdog，閾值對齊官方 input dispatch 5 秒
+- 自寫主執行緒阻塞 Watchdog（自訂事件，前景閾值對齊 input dispatch 5 秒）
 - Memory Warning / Background Crash 等冷門信號
 - Play Console + Firebase 雙向警報聯動
 
@@ -53,7 +62,7 @@ metadata:
 |------|------|------|
 | Firebase BoM | 35.x | BoM 是「一個版本號鎖整組 Firebase 函式庫」；35.x 對應 Crashlytics SDK 21.x。BoM 34 起移除 `-ktx` 模組，BoM 35 起 minSdk 24 |
 | Crashlytics Gradle Plugin | 3.0+ | 負責上傳 R8 mapping 與 NDK 符號表 |
-| ANR Watchdog（自寫） | — | 前景 5s 對齊官方 input dispatch timeout；背景 10s 為自訂值 |
+| 主執行緒阻塞 Watchdog（自寫） | — | 自訂事件，不取代系統 ANR；前景 5s 對齊 input dispatch timeout，背景 10s 為自訂值 |
 | Timber | 5.x | Kotlin extensions |
 | Play Console Vitals | 持續更新 | 為 ANR rate 真相之源（24-48h 延遲） |
 
@@ -63,10 +72,10 @@ metadata:
 SDK: Firebase BoM 35.x（Crashlytics SDK 21.x）+ NDK symbols
 User scope: setUserId(SHA-256(uid)), 不存原值
 Custom Keys: build, build_type, locale, user_tier, ab_buckets
-ANR Watchdog: 5s foreground / 10s background
-Memory: ComponentCallbacks2 + onLowMemory upload
+Main-thread watchdog: 5s foreground / 10s background（自訂事件，系統 ANR 由 Crashlytics / Play 回報）
+Memory: onTrimMemory 只在 UI_HIDDEN / BACKGROUND 釋放快取，不當警報
 Logger: Timber + CrashlyticsTree (INFO+ → log; WARN+ → non-fatal)
-Alerts: Crashlytics velocity 0.5% + Play Console threshold + Slack hook
+Alerts: Crashlytics velocity（單一 issue，門檻於 console 設定）+ Play Console threshold + Slack hook
 驗收: Quick Checklist
 ```
 
@@ -88,6 +97,7 @@ plugins {
 android {
     buildTypes {
         release {
+            // R8 規則檢查見 @deep-performance-tuning 與官方 r8-analyzer
             isMinifyEnabled = true
             isShrinkResources = true
         }
@@ -195,7 +205,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.DEBUG) installStrictMode()
-        installAnrWatchdog()
+        installMainThreadWatchdog()
         installMemoryCallback()
     }
 }
@@ -220,14 +230,18 @@ private fun installStrictMode() {
 }
 ```
 
-### ANR Watchdog（前景 5 秒，對齊官方 input dispatch timeout）
+### 主執行緒阻塞 Watchdog（自訂事件，不是系統 ANR）
+
+系統 ANR 不需要自己抓：Crashlytics 已會回報 Android 11+ 裝置的 ANR（它用 `getHistoricalProcessExitReasons` 收集，見 [Crashlytics troubleshooting](https://firebase.google.com/docs/crashlytics/troubleshooting)）；要自己讀系統 ANR 資料，用 `ApplicationExitInfo`（Android 11+）。ANR 的程式碼審查與 trace 診斷見官方 `anr-audit-and-fix`。
+
+下面的 watchdog 定位為「主執行緒長時間阻塞」的**自訂事件**：事件與例外名稱刻意不叫 ANR，避免和 Crashlytics / Play 的系統 ANR 重複計數或混在同一個 issue。
 
 ```kotlin
-class AnrWatchdog(
+class MainThreadWatchdog(
     private val foregroundTimeoutMs: Long = 5_000,
     private val backgroundTimeoutMs: Long = 10_000,
-    private val onAnr: (Array<StackTraceElement>) -> Unit,
-) : Thread("anr-watchdog") {
+    private val onBlocked: (Array<StackTraceElement>) -> Unit,
+) : Thread("main-thread-watchdog") {
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var tick = 0L
     @Volatile private var inForeground = true
@@ -242,15 +256,16 @@ class AnrWatchdog(
             try { sleep(sleep) } catch (_: InterruptedException) { return }
             if (current == tick) {
                 val stack = Looper.getMainLooper().thread.stackTrace
-                onAnr(stack)
-                // 等待恢復後再重置
+                onBlocked(stack)
+                // 同一次阻塞只回報一次：等主執行緒恢復後才進下一輪
                 while (current == tick && !isInterrupted) try { sleep(500) } catch (_: InterruptedException) { return }
             }
         }
     }
 }
 
-class AnrException(stack: Array<StackTraceElement>) : RuntimeException("ANR detected") {
+// 例外類別名稱會成為 Crashlytics issue 標題，所以不用 Anr 字樣，避免被誤認為系統 ANR
+class MainThreadBlockedException(stack: Array<StackTraceElement>) : RuntimeException("Main thread blocked") {
     init { stackTrace = stack }
 }
 ```
@@ -258,9 +273,9 @@ class AnrException(stack: Array<StackTraceElement>) : RuntimeException("ANR dete
 接到 Application + ProcessLifecycleOwner：
 
 ```kotlin
-val watchdog = AnrWatchdog { stack ->
-    crashlytics.log("ANR detected")
-    crashlytics.recordException(AnrException(stack))
+val watchdog = MainThreadWatchdog { stack ->
+    crashlytics.log("main_thread_blocked")
+    crashlytics.recordException(MainThreadBlockedException(stack))   // 以 non-fatal 上報
 }.apply { isDaemon = true; start() }
 
 ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -273,25 +288,12 @@ ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObser
 
 ## Memory Warning
 
-```kotlin
-class App : Application(), ComponentCallbacks2 {
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
-            crashlytics.log("memory_critical level=$level rss=${getRssKb()}KB")
-            // 不上報為 non-fatal（量太大），改成事件
-            analytics.logEvent("memory_warning") {
-                param("level", level.toLong())
-                param("rss_kb", getRssKb())
-            }
-        }
-    }
-}
+`onTrimMemory` 不適合當記憶體警報來源：
 
-private fun getRssKb(): Long =
-    runCatching { File("/proc/self/status").readLines().firstOrNull { it.startsWith("VmRSS:") }
-        ?.replace(Regex("\\D+"), "")?.toLongOrNull() }.getOrNull() ?: 0L
-```
+- level 數值是 `TRIM_MEMORY_RUNNING_CRITICAL` = 15、`TRIM_MEMORY_UI_HIDDEN` = 20、`TRIM_MEMORY_BACKGROUND` = 40。常見寫法 `level >= TRIM_MEMORY_RUNNING_CRITICAL` 在 App 一進背景（收到 UI_HIDDEN）就成立，會把每次切到背景都誤報成「記憶體吃緊」。
+- `TRIM_MEMORY_RUNNING_*` 系列在 API 35 已標 deprecated，API 34 起系統不再送出。
+
+建議只在收到 `TRIM_MEMORY_UI_HIDDEN` / `TRIM_MEMORY_BACKGROUND` 時釋放快取，不上報成事件或 non-fatal。真實記憶體壓力改看 [Android vitals](https://developer.android.com/topic/performance/vitals) 的記憶體用量指標。
 
 ## Background Crash 加旗標
 
@@ -341,10 +343,7 @@ class CrashlyticsTree @Inject constructor(
 
 ### Crashlytics Velocity Alert
 
-Firebase Console → Crashlytics → Settings → Velocity alerts：
-
-- Alert when crash rate > 0.5% over 1 hour（P0）
-- Alert when ANR rate > 0.5% over 6 hours（P1）
+Velocity alert 針對的是**單一 issue**（一群相似的 crash 或 ANR）急遽增加，不是整體崩潰率或 ANR rate 警報（[官方說明](https://firebase.google.com/docs/crashlytics/velocity-alerts)）。門檻以受影響比例與最少受影響使用者數定義，在 Firebase console → Settings → Alerts 設定，數值以 console 為準。整體 crash / ANR rate 的告警門檻設計見 `@observability-strategy`。
 
 ### Crashlytics Issue Alert
 
@@ -362,7 +361,7 @@ jobs:
       - uses: google-github-actions/auth@v2
       - run: |
           rate=$(gcloud play androidpublisher v3 ... metrics anrRate)
-          if (( $(echo "$rate > 0.47" | bc -l) )); then
+          if (( $(echo "$rate >= 0.47" | bc -l) )); then
             curl -X POST $SLACK_WEBHOOK -d '{"text":"Play Console ANR rate '$rate'% above Vitals 不良行為門檻（bad behavior threshold）"}'
           fi
 ```
@@ -383,10 +382,10 @@ Play Console 有 24-48h 延遲，但分母真實；Firebase 即時但採樣可�
 - [ ] R8 mapping.txt 與 NDK symbols 在 CI 自動上傳
 - [ ] `setUserId` 用 hash，不存原 PII
 - [ ] Custom Keys：build / tier / locale / ab_buckets 常駐
-- [ ] ANR Watchdog 前景 5s（對齊 input dispatch）/ 背景自訂閾值
+- [ ] 主執行緒阻塞 Watchdog 前景 5s（對齊 input dispatch）/ 背景自訂閾值，事件名稱不叫 ANR
 - [ ] StrictMode 僅 debug 開啟
-- [ ] Memory Warning 接 ComponentCallbacks2，rss 寫入事件
+- [ ] `onTrimMemory` 只用 UI_HIDDEN / BACKGROUND 釋放快取，不當記憶體警報
 - [ ] Background vs Foreground crash 區分（custom key `app_state`）
 - [ ] Timber + CrashlyticsTree：INFO 進 log，WARN+ 進 non-fatal
-- [ ] Velocity Alert 0.5% 設定 + Play Console Vitals 警報雙設定 + Slack hook
+- [ ] Velocity Alert（單一 issue）已設定 + Play Console Vitals 警報雙設定 + Slack hook
 - [ ] Play Console vs Crashlytics 數據定期對校（差異 > 10% 警示）

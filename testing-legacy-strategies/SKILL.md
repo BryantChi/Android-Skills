@@ -8,6 +8,14 @@ metadata:
 
 # Testing Legacy Strategies
 
+## 與官方 Android Skills 的分工
+
+本技能負責在舊程式碼上「先凍結現狀再動手」的策略：高風險盤點、Characterization / Golden Master、視覺迴歸選型與 baseline 收斂。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| 測試環境建置（單元測試框架、Robolectric、Compose UI 測試、截圖測試的依賴與設定） | `testing-setup` |
+
 ## Instructions
 
 當需要在無測試或測試稀少的舊代碼上建立安全網（通常為了重構或加新功能）時載入。本 skill 不教 TDD（新代碼正規 TDD 不在範圍）；本 skill 是「**先把現狀凍結，才能安全動**」的策略。
@@ -51,7 +59,7 @@ metadata:
 
 | 工具 | 版本 | 用途 |
 |------|------|------|
-| Robolectric | 4.13+ | Native Graphics 模式可 render Compose |
+| Robolectric | 見 versions.md（需 4.14+ 才支援 SDK 35） | Native Graphics 模式可 render Compose |
 | MockK | 1.13+ | Coroutines 支援、relaxed mock |
 | Roborazzi | 1.80+ | JVM 上對 Compose 截圖（推薦）；更新頻繁 |
 | Paparazzi | 1.3.5（最後正式版，2024-11）/ 2.0 alpha | Square 老牌、純 JVM 截圖；2.0 仍為 alpha |
@@ -117,13 +125,15 @@ class DiscountCharacterizationTest {
 }
 ```
 
+注意：`@ParameterizedTest` / `@CsvSource` 是 JUnit 5（Jupiter）的 API，本檔其他範例都是 JUnit 4。Android 專案的 local test 要跑 JUnit 5 需要額外外掛與設定，先確認專案用哪個框架（見官方 `testing-setup`）；維持 JUnit 4 時，就把每組輸入寫成獨立的 `@Test`。
+
 **規則**：先鎖再修。哪怕現狀是 bug，也先 lock，重構後改測試 + 改實作同 PR。
 
 ## Robolectric（含 Native Graphics）
 
 ```kotlin
-// gradle
-testImplementation("org.robolectric:robolectric:4.13")
+// gradle（版本見 versions.md；下方 @Config(sdk = [35]) 需要 Robolectric 4.14+）
+testImplementation(libs.robolectric)   // Version Catalog 別名，對應 org.robolectric:robolectric
 
 // build.gradle.kts
 android {
@@ -148,6 +158,7 @@ class LegacyActivityTest {
     }
 
     @Test fun `toast shown on error`() {
+        val activity = Robolectric.buildActivity(LegacyActivity::class.java).setup().get()
         activity.showError("oops")
         assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo("oops")
     }
@@ -190,13 +201,16 @@ testImplementation(libs.roborazzi.compose)
 testImplementation(libs.roborazzi.junit.rule)
 ```
 
+Compose UI 測試還要把 `ui-test-manifest` 以 `debugImplementation` 加入；Robolectric、Roborazzi 與 Compose 測試依賴的完整建置步驟以官方 `testing-setup` 為準。
+
 ```kotlin
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class MembershipScreenScreenshotTest {
     @get:Rule val composeRule = createComposeRule()
-    @get:Rule val roborazziRule = RoborazziRule(composeRule, RoborazziOptions())
+    // 需 import androidx.compose.ui.test.onRoot；舊寫法 RoborazziRule(composeRule, RoborazziOptions()) 編譯不過
+    @get:Rule val roborazziRule = RoborazziRule(composeRule, composeRule.onRoot(), RoborazziRule.Options())
 
     @Test fun loaded() {
         composeRule.setContent {
@@ -236,29 +250,7 @@ CI 上 diff > threshold 阻擋 merge；diff 報告 upload 為 artifact。
 
 > 現況（2026-12）：舊的獨立 plugin `com.android.compose.screenshot` 已棄用（deprecated），官方改為以 **AGP test suites** 執行（[官方說明](https://developer.android.com/studio/preview/compose-screenshot-testing-with-testsuites)）。此功能仍標示 **Experimental**，DSL 可能再變；兩份官方頁面對最低 AGP 版本（9.5.0-alpha03 vs 9.6.0-alpha03）與 task 名稱順序寫法不一致，**task 名稱以 `./gradlew tasks` 實際列出的為準**。要求穩定的 CI 視覺迴歸，優先用上節的 Roborazzi。
 
-`gradle.properties`：
-
-```properties
-android.experimental.enableScreenshotTest=true
-android.experimental.testSuiteSupport=true
-```
-
-`app/build.gradle.kts`：
-
-```kotlin
-android {
-    testOptions {
-        screenshotTests.create("screenshotTest") {        // suite 名稱可自訂
-            engineVersion = "0.0.1-alpha16"
-            targetVariants.add("debug")                   // 要測的 build variant
-            dependencies {
-                implementation(libs.androidx.compose.ui.tooling)
-                implementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
-            }
-        }
-    }
-}
-```
+`gradle.properties` 旗標與 `testOptions { screenshotTests.create(...) }` 的建置設定見官方 `testing-setup`（它也會依 AGP 版本決定用 test suites 或舊 plugin）。設定完成後，測試寫法如下：
 
 ```kotlin
 // src/screenshotTest/kotlin/.../MembershipPreviews.kt（路徑為 src/{suite 名稱}/kotlin/）
@@ -362,7 +354,7 @@ Kover 0.8.0 起 `rule` 內不能再放 `filters`（舊寫法會編譯失敗）�
 
 - [ ] 高風險檔案盤點完成（churn × no test × business critical）
 - [ ] 重構前先 Characterization Tests 鎖定現狀
-- [ ] Robolectric 4.13+ 含 Native Graphics 啟用
+- [ ] Robolectric（版本見 versions.md，SDK 35 需 4.14+）含 Native Graphics 啟用
 - [ ] MockK relaxed 用於舊代碼，避免 stub 爆量
 - [ ] Roborazzi（Compose）或 Paparazzi（View）做視覺迴歸
 - [ ] （選用）Compose Preview Screenshot Test 以 AGP test suites 啟用，CI 另外呼叫其 task

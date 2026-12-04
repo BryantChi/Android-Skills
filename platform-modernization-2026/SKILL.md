@@ -9,6 +9,19 @@ metadata:
 
 # Platform Modernization 2026
 
+## 與官方 Android Skills 的分工
+
+本技能負責年度平台升級的順序規劃、行為變更盤點與升級檢核表。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| AGP 9 升級操作（內建 Kotlin、新 DSL、kapt→KSP / legacy-kapt、BuildConfig、gradle.properties 旗標清理、R8 嚴格預設） | `agp-9-upgrade` |
+| Edge-to-Edge 與 insets 處理 | `edge-to-edge` |
+| Predictive Back / 返回手勢（`NavigationBackHandler`） | `navigation-event` |
+| Foreground Service 申報與其他 Play 政策審查 | `play-policy-insights` |
+| Play Billing Library 版本升級 | `play-billing-library-version-upgrade` |
+| 權限最小化（Photo Picker 取代媒體權限） | `android-permissions-security` |
+
 ## Instructions
 
 當專案需要追上 Android / Kotlin / Gradle 年度升級時載入本 skill。它聚焦「平台層」的強制與行為變更（compileSdk、targetSdk、API 強制執行、工具鏈版本），不取代各領域 skill。**本 skill 為短壽命設計，每年汰換一版**（檔名與 description 都標年度）。
@@ -121,6 +134,8 @@ kotlin.code.style=official
 
 官方文件：[Migrate to built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin)、[AGP 9.0 release notes](https://developer.android.com/build/releases/agp-9-0-0-release-notes)。
 
+> 逐步操作（gradle.properties 遷移旗標清理、R8 嚴格預設翻轉、自訂 BuildConfig 欄位、kapt 改 KSP 還是暫用 legacy-kapt 的判斷、純 Java 模組關閉內建 Kotlin）以官方 `agp-9-upgrade` 為準；本節只保留升級順序上必須先知道的重點。
+
 ### 內建 Kotlin
 
 AGP 9 自己就能編譯 Kotlin。還套用 `org.jetbrains.kotlin.android` 會直接建置失敗：
@@ -168,11 +183,11 @@ dependencies {
 ```
 
 **遷移檢核**：
-- [ ] Hilt 2.48+、Room 2.6+ 支援 KSP（ok）；Room 3 只支援 KSP，不再支援 kapt / JavaAP
+- [ ] AGP 9 下的最低版本：KSP ≥ 2.3.6、Hilt ≥ 2.59.2（官方 `agp-9-upgrade` Step 1）；Room 2.6+ 支援 KSP；Room 3 只支援 KSP，不再支援 kapt / JavaAP
 - [ ] Glide / Moshi-codegen / DataBinding 是否已支援 KSP；DataBinding 仍依賴 kapt → 改用 ViewBinding 或 Compose
 - [ ] `kapt.use.k2` 屬性自 Kotlin 2.2.20 起 deprecated，整個移除 kapt block
 - [ ] `ksp.useKSP2` 屬性已 deprecated，從 `gradle.properties` 移除
-- [ ] 量測：建構時間應下降 30-50%
+- [ ] 量測：記錄遷移前後的建構時間（降幅依專案而異，無官方數字）
 
 ## Android 16 行為變更（targetSdk 36）
 
@@ -183,23 +198,19 @@ dependencies {
 targetSdk 35 起 App 一律 edge-to-edge 顯示，system bar 透明且覆蓋內容。targetSdk 35 時還能用 `windowOptOutEdgeToEdgeEnforcement` 退出；**targetSdk 36 跑在 Android 16 裝置上，這個屬性已 deprecated 且失效**，必須主動處理 inset。
 
 ```kotlin
-// Activity.onCreate，在 super.onCreate 之前
+// Activity.onCreate：super.onCreate 之後、setContent 之前
 enableEdgeToEdge()
 
 // Compose
 Scaffold(
     contentWindowInsets = WindowInsets.safeDrawing,
 ) { padding -> /* ... */ }
-
-// 自訂 Composable
-Box(
-    Modifier
-        .fillMaxSize()
-        .windowInsetsPadding(WindowInsets.systemBars)
-)
 ```
 
-詳細視覺規範請見 `@ui-ux-engineering` 的「Edge-to-Edge」章節。
+處理 inset 的原則：
+- Scaffold 內容區用 lambda 給的 innerPadding 加 padding，並搭配 `consumeWindowInsets`，避免子元件再加一次造成雙重 padding。
+- 不要用 `WindowInsets.systemBars` 當內容 padding：它只含 status / navigation bar，不含瀏海挖孔（display cutout）與鍵盤（IME），橫向與輸入畫面會被蓋住；改用 `safeDrawing` 系列（如 `Modifier.safeDrawingPadding()`）。
+- 細節（IME、adaptive scaffold、系統列對比）以官方 `edge-to-edge` 為準；視覺規範見 `@ui-ux-engineering` 的「Edge-to-Edge」章節。
 
 ### Predictive Back 預設啟用
 
@@ -215,7 +226,7 @@ val callback = object : OnBackPressedCallback(true) {
 onBackPressedDispatcher.addCallback(this, callback)
 ```
 
-Compose 端用 `PredictiveBackHandler { progress -> ... }`。導航整合請見 `@navigation-patterns`。尚未遷移完成時，可在 `<application>` 或 `<activity>` 暫時設 `android:enableOnBackInvokedCallback="false"` 關掉系統動畫（`OnBackPressedCallback` 仍會被呼叫）。
+Compose 端首選 `NavigationBackHandler`（`androidx.navigationevent`，寫法見官方 `navigation-event`；既有的 `PredictiveBackHandler` 仍可用、未棄用）。導航整合請見 `@navigation-patterns`。尚未遷移完成時，可在 `<application>` 或 `<activity>` 暫時設 `android:enableOnBackInvokedCallback="false"` 關掉系統動畫（`OnBackPressedCallback` 仍會被呼叫）。
 
 ### 大螢幕方向與尺寸限制
 
@@ -249,6 +260,8 @@ ServiceCompat.startForeground(
 ```
 
 支援 type：`camera`、`connectedDevice`、`dataSync`、`health`、`location`、`mediaPlayback`、`mediaProcessing`、`mediaProjection`、`microphone`、`phoneCall`、`remoteMessaging`、`shortService`、`specialUse`、`systemExempted`（[完整清單與各自權限](https://developer.android.com/develop/background-work/services/fgs/service-types)）。`shortService` 不需 type 專屬權限，但仍需 `FOREGROUND_SERVICE`。
+
+`specialUse` 類型還要在該 `<service>` 內加 `<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" ...>` 說明用途；target Android 14 以上，每個用到的 FGS type 都要在 Play Console（App content）完成申報。政策審查細節見官方 `play-policy-insights`。
 
 ### 16 KB Page Size
 
@@ -303,7 +316,9 @@ pickMedia.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
 
 對於需多張且持續存取的相簿類 App，使用 `PickMultipleVisualMedia` 或 `READ_MEDIA_VISUAL_USER_SELECTED`（Android 14+）的部分授權。
 
-## Privacy Sandbox（Beta → 生產過渡）
+## Privacy Sandbox（部分技術退場中）
+
+> 現況：developer.android.com 的 Privacy Sandbox 頁頂端標示「Some Privacy Sandbox technologies are being phased out」。投入下列任一項之前，先查官方狀態頁確認該技術是否仍在推進。
 
 - **SDK Runtime**：第三方廣告 SDK 需打包為 SDK Bundle，分離程序執行；自家 App 不直接受影響但 SDK 升級需對齊。
 - **Topics / Protected Audience**：替代 cross-app advertising ID，需在 manifest 宣告 `<uses-permission android:name="android.permission.ACCESS_ADSERVICES_TOPICS" />` 與相關 ad-services-config XML。
@@ -337,7 +352,8 @@ pickMedia.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
 
 - [ ] Gradle 9.6+ / AGP 9.5+ / JDK 21 已升級且 CI 綠燈
 - [ ] 已移除 `org.jetbrains.kotlin.android`，`kotlinOptions` 改為 `kotlin { compilerOptions }`，未依賴 `builtInKotlin=false` 過渡
-- [ ] kapt 全數移除，改用 KSP2，建構時間下降 ≥ 30%
+- [ ] `gradle.properties` 已移除遷移期旗標 `android.builtInKotlin`、`android.newDsl`、`android.uniquePackageNames`、`android.enableAppCompileTimeRClass`，且沒有加入 `android.disallowKotlinSourceSets=false`（官方 `agp-9-upgrade` Step 6 與 Guidelines）
+- [ ] kapt 全數移除，改用 KSP2，並記錄遷移前後建構時間
 - [ ] compileSdk 37.1（`compileSdk { version = release(37) { minorApiLevel = 1 } }`）、targetSdk = 36
 - [ ] Edge-to-Edge：所有畫面用 `WindowInsets.safeDrawing` 或對應 padding，不依賴 opt-out
 - [ ] Predictive Back：沒有依賴 `onBackPressed`，自訂 back handling 已遷移到 callback
@@ -346,5 +362,6 @@ pickMedia.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
 - [ ] 16 KB page size：所有 native .so 對齊（2027-02-01 期限）
 - [ ] Android 17（target 37）變更已盤點
 - [ ] Photo Picker 已替換 `READ_MEDIA_IMAGES`（如適用）
+- [ ] Play Billing Library 版本期限見 versions.md；升級步驟用官方 `play-billing-library-version-upgrade`
 - [ ] Baseline Profile 已重新生成，效能無回歸
 - [ ] `next_review: 2027-04` 到期前重新審視本 skill

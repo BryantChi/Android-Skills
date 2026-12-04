@@ -8,6 +8,17 @@ metadata:
 
 # UI/UX Engineering
 
+## 與官方 Android Skills 的分工
+
+本技能負責 Design System（token / theme / component 分層）、UI 模式選型與無障礙驗收流程。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| Edge-to-Edge、insets、IME、系統列對比 | `edge-to-edge` |
+| 自適應版面、NavigationSuiteScaffold、Navigation 3 多窗格 | `adaptive` |
+| Compose Stability / Strong Skipping、重組效能 | `jetpack-compose-performance` |
+| 返回手勢 / Predictive Back（`NavigationBackHandler`） | `navigation-event` |
+
 ## Instructions
 
 當問題涉及 Compose UI 架構、Design System、複雜互動模式、Edge-to-Edge、Adaptive、a11y 時載入。本 skill 不處理導航（→ `@navigation-patterns`）、不處理效能 profiling（→ `@deep-performance-tuning`）。Material 3 Expressive 的 dynamic color 與 motion token 為 2026 預設。
@@ -50,8 +61,8 @@ metadata:
 
 | 元件 | 推薦 |
 |------|------|
-| Material 3 | 1.4.x（含 Expressive） |
-| `androidx.compose.material3.adaptive` | 1.0+ |
+| Material 3 | 見 versions.md（需含 Expressive） |
+| `androidx.compose.material3.adaptive` | 見 versions.md |
 | Dynamic Color | Android 12+ 啟用、低版本 fallback |
 | Edge-to-Edge | targetSdk 35 強制；targetSdk 36 起 `windowOptOutEdgeToEdgeEnforcement` 失效、不可退出 |
 | Predictive Back | 視覺由本 skill；路由由 navigation skill |
@@ -123,9 +134,16 @@ val LocalSpacing = staticCompositionLocalOf { Spacing() }
 @Immutable data class MotionTokens(
     val short: AnimationSpec<Float> = tween(150, easing = FastOutSlowInEasing),
     val medium: AnimationSpec<Float> = tween(300, easing = FastOutSlowInEasing),
-    val emphasized: AnimationSpec<Float> = tween(500, easing = EmphasizedEasing),
 )
 val LocalMotion = staticCompositionLocalOf { MotionTokens() }
+```
+
+Material 3 Expressive 的強調型動態不要自訂 easing 數值，直接讀主題內建的 `MaterialTheme.motionScheme`（舊範例用的 `EmphasizedEasing` 並不存在，會編譯失敗）：
+
+```kotlin
+// 空間型動畫（位移、尺寸）與效果型動畫（透明度、顏色）分開取 spec，數值由 M3 主題統一管理
+@Composable fun spatial(): FiniteAnimationSpec<Float> = MaterialTheme.motionScheme.defaultSpatialSpec()
+@Composable fun effects(): FiniteAnimationSpec<Float> = MaterialTheme.motionScheme.fastEffectsSpec()
 ```
 
 ### Figma Token Sync（版本化）
@@ -153,37 +171,11 @@ override fun onCreate(savedInstanceState: Bundle?) {
 }
 ```
 
-```kotlin
-@Composable
-fun App() {
-    Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
-    ) { inner ->
-        NavHost(
-            navController = rememberNavController(),
-            startDestination = HomeRoute,
-            modifier = Modifier.padding(inner),
-        ) { /* ... */ }
-    }
-}
-```
+三條最常踩錯的決策（insets 的具體寫法、IME、各元件處理方式以官方 `edge-to-edge` 技能為準）：
 
-底部 BottomBar / FAB 用 `Modifier.windowInsetsPadding(WindowInsets.navigationBars)`：
-
-```kotlin
-BottomAppBar(
-    modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-) { /* actions */ }
-```
-
-System bar 顏色：
-
-```kotlin
-WindowCompat.getInsetsController(window, window.decorView).apply {
-    isAppearanceLightStatusBars = !darkTheme
-    isAppearanceLightNavigationBars = !darkTheme
-}
-```
+1. **M3 元件自己會處理 insets**：`BottomAppBar`、`NavigationBar` 已內建系統列留白，外面不要再加 `Modifier.windowInsetsPadding(WindowInsets.navigationBars)`。
+2. **`Scaffold` 的 `innerPadding` 要同時 consume**：套用 `innerPadding` 時一併呼叫 `consumeWindowInsets(innerPadding)`，告訴子畫面「這段 insets 已經處理過」；漏掉的話，子畫面若再處理 insets 會出現雙倍留白。
+3. **系統列圖示深淺交給 `enableEdgeToEdge()`**：使用 `ComponentActivity.enableEdgeToEdge()` 時，它會自動處理狀態列 / 導覽列的圖示顏色，不要再手動設 `isAppearanceLightStatusBars` / `isAppearanceLightNavigationBars`。只有改用 `WindowCompat` 版本的 `enableEdgeToEdge` 時才需要手動設定（寫法見官方技能）。
 
 ## Adaptive（List-Detail / Supporting Pane）
 
@@ -192,28 +184,29 @@ WindowCompat.getInsetsController(window, window.decorView).apply {
 @Composable
 fun ProductListDetail() {
     val navigator = rememberListDetailPaneScaffoldNavigator<String>()
-
-    BackHandler(navigator.canNavigateBack()) { navigator.navigateBack() }
-
-    ListDetailPaneScaffold(
-        directive = navigator.scaffoldDirective,
-        value = navigator.scaffoldValue,
+    // navigateTo / navigateBack 是 suspend 函式，必須在 coroutine 裡呼叫
+    val scope = rememberCoroutineScope()
+    // NavigableListDetailPaneScaffold 內建返回處理，不需要再自己寫 BackHandler
+    NavigableListDetailPaneScaffold(
+        navigator = navigator,
         listPane = {
             AnimatedPane {
-                ProductList(onClick = { id -> navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id) })
+                ProductList(onClick = { id -> scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id) } })
             }
         },
         detailPane = {
             AnimatedPane {
-                navigator.currentDestination?.content?.let { id -> ProductDetail(id) }
-                    ?: EmptyDetailPane()
+                // 目的地攜帶的資料欄位是 contentKey（舊版叫 content）
+                navigator.currentDestination?.contentKey?.let { id -> ProductDetail(id) } ?: EmptyDetailPane()
             }
         },
     )
 }
 ```
 
-寬度 < 600dp（手機）自動 single-pane；600-840dp 並排顯示；> 840dp 含 supporting pane。
+寬度 compact 與 medium（< 840dp）一次只顯示 list 或 detail 其中一個；expanded（≥ 840dp）才並排顯示。
+
+專案若使用 Navigation 3，多窗格改用官方 `adaptive` 技能中的 SceneStrategy 做法。
 
 ## Complex UI Patterns
 
@@ -238,6 +231,8 @@ Scaffold(
 不需要再手寫 nested scroll 計算。
 
 ### Shared Element Transition
+
+`ProductList` 的 `imageModifier` 參數型別必須宣告為 `@Composable (String) -> Modifier`：lambda 裡呼叫的 `rememberSharedContentState` 是 composable 函式，若宣告成一般的 `(String) -> Modifier` 會編譯失敗。
 
 ```kotlin
 SharedTransitionLayout {
@@ -265,7 +260,7 @@ SharedTransitionLayout {
 
 ### Predictive Back 視覺
 
-導航與 cancellation 路徑見 `@navigation-patterns`；視覺端使用 `PredictiveBackHandler` 接 progress 0..1 動畫場景：
+導航與 cancellation 路徑見 `@navigation-patterns`。返回手勢的處理首選 `NavigationBackHandler`（做法見官方 `navigation-event` 技能）；下面的 `PredictiveBackHandler` 並未棄用、仍可使用，但已不是首選。以下範例示範把手勢 progress（0..1）接到動畫：
 
 ```kotlin
 val offset = remember { Animatable(0f) }
@@ -277,31 +272,22 @@ Box(Modifier.offset { IntOffset(offset.value.toInt(), 0) }) { content() }
 
 ## Compose Stability（避免不必要重組）
 
-啟用 Compiler Metrics（在 `@coding-style-conventions` 已介紹），本 skill 教怎麼讀報告與調整。
+啟用 Compiler Metrics（在 `@coding-style-conventions` 已介紹），報告可用來了解每個參數被判定為 stable 或 unstable：
 
 ```
 # build/compose-reports/MyComposable-composables.txt
 restartable scheme("[androidx.compose.ui.UiComposable]") fun MyCard(
   stable user: User
-  unstable items: List<Item>     ← 問題
+  unstable items: List<Item>     ← 在 Strong Skipping 下不代表有問題
   stable onClick: Function0<Unit>
 )
 ```
 
-修法：
+判讀原則（依官方 `jetpack-compose-performance` 技能）：
 
-1. **改用 immutable collection**：`androidx.compose.runtime:runtime` 的 `kotlinx.collections.immutable.ImmutableList`。
-2. **資料類加 `@Immutable` 或 `@Stable`**（保證契約）。
-3. **stability config 標第三方型別**為 stable。
-
-```kotlin
-@Immutable data class UiItem(val id: String, val title: String)
-
-@Composable
-fun MyCard(user: User, items: ImmutableList<UiItem>, onClick: () -> Unit) { /* ... */ }
-```
-
-Strong Skipping（Compose Compiler 1.5.4+ 預設啟用）會在參數 instance 不變時 skip 即使 unstable。
+- **Strong Skipping 自 Kotlin 2.0.20 起預設開啟**。開啟後 unstable 參數也能 skip：Compose 用 `===`（是不是同一個物件，O(1)）比較；stable 參數則用 `.equals()`（逐欄位比較）。
+- **不要把 `List` 換成 `ImmutableList`，也不要為了「消除 unstable」替含集合的 model 加 `@Stable` / `@Immutable`**：這會讓比較從 O(1) 的 `===` 變成 O(N) 的逐元素 `.equals()`，集合大或用在 Lazy 列表時反而更慢。
+- unstable 參數的數量不是效能指標；是否真的卡頓要用 trace / benchmark 量測（`@deep-performance-tuning`）。延後讀取狀態、Lazy key 等具體優化手法見官方 `jetpack-compose-performance`。
 
 ## Haptic Feedback（Material 3 Expressive 整合）
 
@@ -346,7 +332,7 @@ composeTestRule.onAllNodes(isFocusable()).assertCountEquals(3)
 }
 ```
 
-CI 跑 `./gradlew :app:connectedDebugAndroidTest -PaccessibilityChecks=true` 為 a11y gate。
+CI 跑 `./gradlew :app:connectedDebugAndroidTest -PaccessibilityChecks=true` 為 a11y gate。注意 `-PaccessibilityChecks` 不是 Gradle 或 AGP 的標準屬性，只是傳入一個專案屬性；要讓它真的開關檢查，專案必須自行接線（例如在 build script 讀這個屬性、再傳給測試）。
 
 ### a11y Checklist
 
@@ -371,8 +357,7 @@ CI 跑 `./gradlew :app:connectedDebugAndroidTest -PaccessibilityChecks=true` 為
 - [ ] Figma token 版本化、commit hash 記錄、自動 codegen
 - [ ] `enableEdgeToEdge()` + `WindowInsets.safeDrawing` 全畫面套用
 - [ ] Adaptive 用 `ListDetailPaneScaffold` / `SupportingPaneScaffold`
-- [ ] Compose Compiler Metrics 監看，unstable composable < 設定門檻
-- [ ] Strong Skipping 已啟用、stability.conf 收容第三方型別
+- [ ] 不以 unstable 參數數量為目標；重組效能問題用 trace / benchmark 驗證（見官方 `jetpack-compose-performance`）
 - [ ] Predictive Back 視覺 + cancellation 處理
 - [ ] Haptic Feedback 套於 confirm/reject 等關鍵互動
 - [ ] Espresso Accessibility 在 CI gate；contrast / 48dp / contentDescription 全覆蓋

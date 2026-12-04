@@ -10,6 +10,13 @@ metadata:
 
 導航中樞：當不確定該載入哪些技能時，從這裡開始。本檔案不含具體實作，只負責**指路**。
 
+## 與官方 Android Skills 的分工
+
+本 repo 的技能負責架構、決策與跨主題流程；Google 官方 [android/skills](https://github.com/android/skills) 負責單一主題的操作步驟（AGP 9 升級、Edge-to-Edge、Navigation 3、R8 規則檢查等）。主題重疊時，具體步驟以官方技能為準，版本號以 [references/versions.md](references/versions.md) 為準。
+
+- 每個官方技能對應到哪個本 repo 技能：見 [references/official-skills.md](references/official-skills.md)
+- 安裝：`scripts/install.ps1` / `scripts/install.sh` 預設會一起安裝固定版本的官方技能（加 `-NoOfficial` / `--no-official` 可略過）
+
 ## Instructions
 
 - 先簡述目標與現況（新專案 / 舊專案 / 效能 / 發布）。
@@ -69,10 +76,10 @@ metadata:
 | `tech-stack-migration` | View→Compose、RxJava→Flow、Dagger→Hilt、kapt→KSP2 | C |
 | `legacy-rapid-expansion` | 舊架構 Islanding 策略快速建新功能 | B, K |
 | `testing-legacy-strategies` | Characterization、Robolectric、Roborazzi、Coverage 量化 | C, F, G |
-| `crash-monitoring` | Crashlytics（BoM 35.x）、ANR Watchdog、Timber、警報聯動（實作層） | D, E, I |
+| `crash-monitoring` | Crashlytics（BoM 35.x）、主執行緒阻塞 Watchdog、Timber、警報聯動（實作層） | D, E, I |
 | `observability-strategy` | SLI/SLO 設計、告警閾值矩陣、feedback loop（設計層） | I, O |
 | `deep-performance-tuning` | Macrobenchmark、Baseline/Startup Profiles、Perfetto、R8 | D, E, H |
-| `release-automation` | CI Gates、Configuration Cache 9、Fastlane、Play Integrity、Cert Pinning | E, G, H |
+| `release-automation` | CI Gates、Configuration Cache 9、Fastlane、Play Integrity、Cert Pinning（選用） | E, G, H |
 | `supply-chain-security` | OSV-Scanner、SBOM、SLSA、Sigstore、Signing & Secrets、License | E, J, N |
 
 ⏰ = 年度更新 skill；2027-04 前需重新審視。
@@ -103,7 +110,7 @@ metadata:
 ```
 1. testing-legacy-strategies    → Characterization Tests + Visual Regression
 2. coding-style-conventions     → Baseline 規範 + Compose Stability
-3. tech-stack-migration         → 技術棧遷移（唯一權威）
+3. tech-stack-migration         → 技術棧遷移（Dagger→Hilt 以它為準）
 4. dependency-injection-mastery → Hilt 共存與收斂
 5. deep-performance-tuning      → 遷移後回歸量測
 ```
@@ -252,11 +259,11 @@ metadata:
 
 | 易混淆 | 領域分工 |
 |--------|----------|
-| `observability-strategy` ↔ `crash-monitoring` | **strategy 設計** SLI/SLO/告警閾值/event schema；**monitoring 實作** Crashlytics SDK / ANR Watchdog / Timber。談「該量什麼、警報多嚴」→ strategy；談「怎麼裝、怎麼接、怎麼讓 dashboard 收到」→ monitoring。|
+| `observability-strategy` ↔ `crash-monitoring` | **strategy 設計** SLI/SLO/告警閾值/event schema；**monitoring 實作** Crashlytics SDK / 主執行緒阻塞 Watchdog / Timber。談「該量什麼、警報多嚴」→ strategy；談「怎麼裝、怎麼接、怎麼讓 dashboard 收到」→ monitoring。|
 | `release-automation` ↔ `supply-chain-security` | **release-automation** = CI workflow / Build Speed / Fastlane / Play Console / 應用層執行時安全（Cert Pinning / NSC / Root）。**supply-chain-security** = 依賴掃描 / SBOM / SLSA / Sigstore / Signing & Secrets / License。Secrets/Signing 在 supply_chain。|
 | `testing-legacy-strategies` ↔ `legacy-rapid-expansion` | **testing** 為「給舊代碼補測試」；**rapid_expansion** 為「在舊代碼旁建新功能孤島」。先 testing 再 rapid_expansion。|
 | `data-layer-mastery` ↔ `kotlin-multiplatform` | Android-only 用 Room → data_layer；KMP 跨 iOS 用 SQLDelight → kmp（data_layer 提供決策矩陣指向 kmp）。|
-| `dependency-injection-mastery` ↔ `tech-stack-migration` | Hilt **遷移步驟**（從 Dagger 2）→ tech-stack-migration（唯一權威）；Hilt 已就位後的進階用法 → di_mastery。|
+| `dependency-injection-mastery` ↔ `tech-stack-migration` | Hilt **遷移步驟**（從 Dagger 2）→ tech-stack-migration（以它為準）；Hilt 已就位後的進階用法 → di_mastery。|
 | `project-bootstrapping` ↔ `platform-modernization-2026` | bootstrapping 處理「新專案/新模組」骨架；platform_modernization 處理「升級既有專案到新平台版本」。新專案會直接套後者的版本基準。|
 | `coding-style-conventions` ↔ `release-automation` | conventions 提供 **規則檔**（detekt.yml / .editorconfig / lint baseline）；release-automation 把它**接進 CI gate**。|
 | `coding-style-conventions` ↔ `ui-ux-engineering` | conventions 處理 Compose **命名/順序/Stability config**；ui_ux 處理 Compose **Theme/Token/Component/Pattern**。|
@@ -273,7 +280,7 @@ metadata:
 | 強化（接收 Secrets） | `supply-chain-security` | `supply-chain-security`（同名擴張） | 內容由 78 行擴至 ~250 行 |
 | 新增 | — | `platform-modernization-2026` ⏰ | 年度更新；2027-04 前需重審 |
 
-整體版本基準統一記錄在 [references/versions.md](references/versions.md)（查證日 2026-12-02），各技能不再各自寫死版本號。
+整體版本基準統一記錄在 [references/versions.md](references/versions.md)（查證日 2026-12-04），各技能不再各自寫死版本號。
 
 ---
 

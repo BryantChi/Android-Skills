@@ -1,6 +1,6 @@
 ---
 name: tech-stack-migration
-description: "Android 技術棧遷移的權威指南：View→Compose（含 Fragment）、RxJava→Flow（含 backpressure / timeout 對照）、LiveData→StateFlow、Dagger→Hilt、kapt→KSP2、Accompanist 棄用對照、WorkManager API 演進、測試遷移。使用時機：要把舊技術漸進換成現代等價物時；Dagger→Hilt 與 kapt→KSP 以本技能為唯一權威來源。"
+description: "Android 技術棧遷移的權威指南：View→Compose（含 Fragment）、RxJava→Flow（含 backpressure / timeout 對照）、LiveData→StateFlow、Dagger→Hilt、kapt→KSP2、Accompanist 棄用對照、WorkManager API 演進、測試遷移。使用時機：要把舊技術漸進換成現代等價物時；Dagger→Hilt 與 kapt→KSP 以本技能為來源。"
 metadata:
   display-name: "Tech Stack Migration"
   legacy-id: "tech_stack_migration"
@@ -8,9 +8,19 @@ metadata:
 
 # Tech Stack Migration
 
+## 與官方 Android Skills 的分工
+
+本技能負責遷移順序、風險控管與各技術間的對照決策。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| View / XML→Compose 逐步遷移流程、主題遷移、互通 API | `migrate-xml-views-to-jetpack-compose` |
+| AGP 9 下的 kapt→KSP（含 legacy-kapt）具體步驟 | `agp-9-upgrade` |
+| 導入 Navigation 3、從 Navigation 2 遷移 | `navigation-3` |
+
 ## Instructions
 
-當需要把舊技術棧漸進改為現代等價物時載入。本 skill 是 **Dagger→Hilt 與 kapt→KSP 的唯一權威來源**（DI mastery 與 platform_modernization 都指向這裡，避免講法不一致）。遷移前必先有測試安全網（→ `@testing-legacy-strategies`）。
+當需要把舊技術棧漸進改為現代等價物時載入。本 skill 是 **Dagger→Hilt 遷移的權威來源**（DI mastery 與 platform_modernization 都指向這裡，避免講法不一致）；kapt→KSP 在 AGP 9 的具體步驟以官方 `agp-9-upgrade` 為準，本技能只負責遷移順序與風險。遷移前必先有測試安全網（→ `@testing-legacy-strategies`）。
 
 ## When to Use
 
@@ -54,10 +64,10 @@ metadata:
 |---|---|----------|------|
 | View XML | Compose | 全部 | 用 `ComposeView` 漸進嵌入 |
 | Fragment | Composable + Navigation 3 | 大多場景 | 複雜 lifecycle 維持 Fragment 殼 |
-| RxJava 2/3 | Coroutines + Flow | 全部 | 注意 backpressure / cancellation |
-| LiveData | StateFlow / SharedFlow | 全部 | UI 端用 `collectAsStateWithLifecycle` |
-| Dagger 2 | Hilt | 全部 | API 介面層先共存，逐 module 遷移 |
-| kapt | KSP 2.x | 全部 | DataBinding 仍綁 kapt → 棄用 |
+| RxJava 2/3 | Coroutines + Flow | Kotlin 程式碼庫建議改用 | 可用 `kotlinx-coroutines-rx3` 讓 Rx 與 Flow 互轉、漸進遷移；注意 backpressure / cancellation |
+| LiveData | StateFlow / SharedFlow | Kotlin 程式碼庫建議改用 | LiveData 未棄用，ViewModel 中繼續使用仍正常；UI 端用 `collectAsStateWithLifecycle` |
+| Dagger 2 | Hilt | 全部 | 從 Singleton 開始逐步遷移，舊存取點用 `EntryPoints.get(...)` |
+| kapt | KSP 2.x | 全部 | DataBinding 仍綁 kapt；官方未宣告棄用，但建議改用 View Binding |
 | Accompanist Pager | `androidx.compose.foundation.pager` | 立即 | 已主線化 |
 | Accompanist SystemUiController | `enableEdgeToEdge()` + WindowInsets | 立即 | 配 `@platform-modernization-2026` |
 | Accompanist Permissions | `androidx.activity.compose.rememberLauncher...` 或 Accompanist 仍維護版 | 視情況 | |
@@ -75,6 +85,8 @@ PR 拆分: 1 file ≈ 1 PR
 
 ## View → Compose
 
+本節只保留遷移順序與決策；逐步遷移流程（截圖基準、Compose Preview、互通 API 細節、主題遷移）見官方 `migrate-xml-views-to-jetpack-compose`。
+
 ### Compose 嵌入 XML（過渡期）
 
 ```kotlin
@@ -83,14 +95,13 @@ class LegacyActivity : AppCompatActivity() {
         super.onCreate(s)
         setContentView(R.layout.activity_legacy)
         findViewById<ComposeView>(R.id.compose_view).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(lifecycle))
             setContent { AppTheme { NewFeatureCard(viewModel = ...) } }
         }
     }
 }
 ```
 
-`setViewCompositionStrategy` 必設，否則 Composition 不會在 Activity 銷毀時清理。
+Activity 裡的 `ComposeView` 不必另設策略：預設的 `DisposeOnDetachedFromWindowOrReleasedFromPool` 會在 View 脫離視窗時釋放 Composition（放在 `RecyclerView` 這類回收池中時，則在回收池脫離視窗或項目被丟棄時釋放）。真正需要設定的是 **Fragment**：Fragment 的 View 內使用 `ComposeView` 時要設 `ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed`，讓 Composition 跟著 Fragment 的 View 生命週期釋放。
 
 ### XML 嵌入 Compose
 
@@ -106,7 +117,7 @@ fun MapView(modifier: Modifier = Modifier) {
 }
 ```
 
-`onRelease` **必填**，否則 leak。
+`onRelease` 是選填：只有持有資源的 View（如 `MapView`）才需要在這裡釋放，避免 leak。若 `AndroidView` 放在 Lazy 列表裡、希望 View 被重用，則必須提供 `onReset`（沒有 `onReset` 就不會重用 View）。
 
 ### Fragment → Composable 完整步驟
 
@@ -147,11 +158,12 @@ val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVis
 | `zip` | `zip` | |
 | `merge` | `merge` | |
 | `debounce` | `debounce` | |
-| `throttleFirst` | `sample` 或自寫 | |
+| `throttleFirst` | 無內建，需自行實作 | `sample` 不是 throttleFirst 的等價物 |
+| `throttleLast` / `sample` | `sample` | 取每段時間窗內的最後一個值 |
 | `subscribeOn(io)` | `flowOn(IO)` | 影響上游 |
-| `observeOn(main)` | `.flowOn(Main)` 之後或 `collect` 在 main scope | 位置不同 |
+| `observeOn(main)` | 在 main 的 coroutine scope 裡 `collect` | `flowOn` 只影響上游、不能取代 `observeOn`；下游在哪個執行緒跑由收集端的 coroutine context 決定 |
 | `retry(3)` | `retry(3) { it is IOException }` | |
-| `timeout(5s)` | `withTimeout(5_000)` 或 `timeout(5.seconds)`（Flow 1.7+） | |
+| `timeout(5s)` | `withTimeout(5_000)` 或 `timeout(5.seconds)` | Flow 的 `timeout` 仍標 `@FlowPreview`，需 opt-in |
 | `onErrorReturn` | `catch { emit(default) }` | |
 | `Disposable.dispose()` | `Job.cancel()` / scope 結束自清 | |
 
@@ -202,12 +214,13 @@ scheduler.advanceTimeBy(300, TimeUnit.MILLISECONDS)
     val emissions = mutableListOf<List<Result>>()
     val job = launch { searchFlow.toList(emissions) }
     advanceTimeBy(300)
+    runCurrent()   // 執行剛好排在 300ms 的 debounce 發送，少了這行 emissions 會是空的
     job.cancel()
     assertEquals(expected, emissions.last())
 }
 ```
 
-`runTest` 自動使用 `TestDispatcher`，`advanceTimeBy` / `runCurrent` 控時。
+`runTest` 自動使用 `TestDispatcher`，`advanceTimeBy` / `runCurrent` 控時。注意 `advanceTimeBy(300)` 只執行排在 300ms **之前**的工作，剛好排在 300ms 的 debounce 發送不會跑，必須再呼叫 `runCurrent()`；否則 `emissions.last()` 會丟 `NoSuchElementException`。
 
 ## LiveData → StateFlow
 
@@ -243,48 +256,29 @@ viewLifecycleOwner.lifecycleScope.launch {
 
 ### 共存策略
 
-```kotlin
-// 1. App class 加 @HiltAndroidApp，保留舊 Dagger Component 為 lazy
-@HiltAndroidApp
-class MyApp : Application() {
-    val legacy: LegacyComponent by lazy { DaggerLegacyComponent.create() }
-}
-
-// 2. 新模組純 Hilt
-@Module @InstallIn(SingletonComponent::class)
-object NewModule {
-    @Provides @Singleton fun provideX(): X = X()
-}
-
-// 3. 橋接：用 @Provides 把 Dagger 提供的服務曝給 Hilt
-@Module @InstallIn(SingletonComponent::class)
-object LegacyBridgeModule {
-    @Provides fun provideLegacyService(@ApplicationContext ctx: Context): LegacyService =
-        (ctx.applicationContext as MyApp).legacy.legacyService()
-}
-```
+依官方 Hilt 遷移指南（https://dagger.dev/hilt/migration-guide）：**從 Singleton（Application 層）component 開始，由上往下逐步遷移**。尚未遷移的舊程式碼原本向自家 Dagger Component 取物件的存取點，改用 Hilt 的 `EntryPoints.get(...)` 取得。具體寫法以官方指南為準。
 
 ### 漸進步驟
 
 | 階段 | 動作 |
 |------|------|
-| 1 | App 加 `@HiltAndroidApp`、Activity 加 `@AndroidEntryPoint` |
-| 2 | 全部 build 用 KSP（`@platform-modernization-2026` 已說明 kapt→KSP） |
-| 3 | 共用基礎服務（Network、DB、Analytics）先以 LegacyBridge 暴給 Hilt |
+| 1 | App 加 `@HiltAndroidApp`，先遷移 Singleton（Application 層）component |
+| 2 | 全部 build 用 KSP（AGP 9 的具體步驟見官方 `agp-9-upgrade`） |
+| 3 | 尚未遷移的舊存取點改用 `EntryPoints.get(...)` 取得 Hilt 提供的物件 |
 | 4 | 一次處理一個 feature module：把該 module 的 Dagger Subcomponent 改 Hilt Module |
-| 5 | 所有 feature 遷完後，移除 LegacyBridge 與 Dagger Component |
+| 5 | 所有 feature 遷完後，移除過渡用的 `EntryPoints` 存取與舊 Dagger Component |
 
 ### 常見錯誤
 
 - **`@AssistedInject` 與 Dagger 並存**：必須兩端都用 Hilt 版的 AssistedInject。
 - **`@Subcomponent` 直接搬**：Hilt 用 `@DefineComponent` + `@DefineComponent.Builder`，不是 1:1 對應。
-- **Custom Scope 衝突**：Hilt 內建 scope 已涵蓋 99% 場景；若舊 `@PerActivity` 想保留，定義 Custom Component（見 `@dependency-injection-mastery`）。
+- **Custom Scope 衝突**：舊的自訂 scope（如 `@PerActivity`）優先用 `@AliasOf` 對應到 Hilt 內建 scope（如 `@ActivityScoped`），改動最輕；只有真的需要獨立生命週期時才建 Custom Component（見 `@dependency-injection-mastery`）。
 
 ## kapt → KSP2
 
-完整步驟在 `@platform-modernization-2026` 的 §「kapt → KSP2 遷移」。本 skill 補充：
+kapt→KSP 在 AGP 9 的具體步驟以官方 `agp-9-upgrade` 為準，本技能只負責遷移順序與風險。本 skill 補充：
 
-- **DataBinding** 仍依 kapt（已棄用）→ 改 ViewBinding 或 Compose。
+- **DataBinding** 仍依 kapt；官方未宣告棄用，但建議改用 View Binding（或改 Compose）。
 - **Glide kapt-codegen** → 改 `glide-ksp` 或改用 Coil 3（KMP-ready）。
 - **Moshi @JsonClass codegen** → moshi-ksp。
 
@@ -338,11 +332,11 @@ class MyWorker @AssistedInject constructor(
 - [ ] 遷移前已加 characterization test + screenshot test
 - [ ] 設定回歸指標基線（cold start、APK size、jank、crash-free）
 - [ ] 一次只動一個維度（UI / Stream / DI）
-- [ ] `ComposeView` 設 `setViewCompositionStrategy`
-- [ ] `AndroidView` 含 `onRelease` 釋放資源
+- [ ] Fragment 內的 `ComposeView` 設 `ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed`
+- [ ] 持有資源的 `AndroidView`（如 `MapView`）在 `onRelease` 釋放；Lazy 列表中要重用則提供 `onReset`
 - [ ] Flow 取代 RxJava 後 backpressure 行為驗證（conflate / collectLatest）
 - [ ] StateFlow 用 `collectAsStateWithLifecycle` 觀察
 - [ ] Dagger 與 Hilt 共存階段有明確收斂時間表
-- [ ] kapt 全數移除，改 KSP 2.x（DataBinding 已棄用或改 Compose）
+- [ ] kapt 全數移除，改 KSP 2.x（DataBinding 改 View Binding 或 Compose）
 - [ ] Accompanist 棄用元件已換主線 API
 - [ ] 遷移後跑 Macrobenchmark，無 > 5% 退化

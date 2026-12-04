@@ -8,6 +8,14 @@ metadata:
 
 # Supply Chain Security
 
+## 與官方 Android Skills 的分工
+
+本技能負責第三方依賴治理、SBOM、簽章與 CI 密鑰管理等「供應鏈」防護。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| App 內金鑰不寫死、JNI / native 程式碼安全 | `android-jni-security` |
+
 ## Instructions
 
 本 skill 涵蓋從「第三方依賴進入專案」到「APK/AAB 簽章上架」的完整供應鏈防護。Secrets 與 Signing 在 2026-04 重構時由 `release-automation` 移交至此，集中治理。CI/CD pipeline 本身的設定與 build optimization 仍屬 `@release-automation`。
@@ -23,7 +31,8 @@ metadata:
 ## When NOT to Use
 
 - 應用層執行時安全（Cert Pinning、Root Detection、Network Security Config）→ `@release-automation`
-- App 內部資料加密（Keystore、EncryptedSharedPreferences）→ `@data-layer-mastery`
+- App 內加密儲存（Android Keystore；`androidx.security:security-crypto` 已全面棄用）→ `@data-layer-mastery`（唯一負責此主題）
+- App 內寫死的 API key / 金鑰 → 官方技能 `android-jni-security`：不要把金鑰寫死在程式碼或資源檔，改用 Android Keystore
 - CI workflow 設計與 build cache → `@release-automation`
 - Code signing 在 Play Console 的設定步驟（操作層）→ Play Console 文件，但密鑰管理策略在此
 
@@ -132,7 +141,9 @@ name: SCA
 on: [pull_request]
 jobs:
   osv-scan:
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@main
+    # 不要用 @main：等於每次都執行上游最新程式，違反本技能「鎖版本」原則。
+    # 這裡鎖 release tag；更嚴格的做法是鎖 commit SHA（tag 可被移動），再由 Dependabot 提 PR 升級
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
     with:
       scan-args: |-
         --recursive
@@ -198,7 +209,7 @@ CI 步驟：
   run: ./gradlew :app:cyclonedxDirectBom
 
 - name: Upload SBOM artifact
-  uses: actions/upload-artifact@v4
+  uses: actions/upload-artifact@v7   # v4 跑在已停用的 Node 20，主版本對齊 release-automation
   with:
     name: sbom-${{ github.ref_name }}
     path: app/build/reports/cyclonedx-direct/bom.json
@@ -220,7 +231,7 @@ jobs:
     outputs:
       hashes: ${{ steps.hash.outputs.hashes }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./gradlew :app:bundleRelease
       - id: hash
         run: |
@@ -251,17 +262,25 @@ slsa-verifier verify-artifact app-release.aab \
 避免長壽 signing key 外洩風險。Android AAB 不能直接用 cosign（需 jarsigner-compatible），但可對「附隨 artifact」（SBOM、provenance、mapping.txt）做 cosign。
 
 ```yaml
-- uses: sigstore/cosign-installer@v3
+# 鎖定版本（最佳做法是鎖 commit SHA）。cosign 2.0.0 起 keyless 簽章已是正式功能，
+# 不再需要 COSIGN_EXPERIMENTAL 環境變數（見 sigstore/cosign CHANGELOG v2.0.0）
+- uses: sigstore/cosign-installer@v4.1.4
 - name: Sign SBOM
-  env:
-    COSIGN_EXPERIMENTAL: "true"
   run: |
-    cosign sign-blob \
+    # --yes：跳過確認提示，CI 中沒有人能回應
+    cosign sign-blob --yes \
       --bundle sbom.cosign.bundle \
       app/build/reports/cyclonedx-direct/bom.json
 ```
 
-驗證者只需 cosign + repo 名，不需密鑰。
+驗證者不需要密鑰，但必須指定「信任誰簽的」：keyless 驗證一定要給簽署者身分（`--certificate-identity` 或 `--certificate-identity-regexp`）與 OIDC 發行者（`--certificate-oidc-issuer`），GitHub Actions 簽的就是 `https://token.actions.githubusercontent.com`：
+
+```bash
+cosign verify-blob app/build/reports/cyclonedx-direct/bom.json \
+  --bundle sbom.cosign.bundle \
+  --certificate-identity-regexp '^https://github.com/<org>/<repo>/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
 
 ## Signing & Secrets（從 release-automation 移入）
 
@@ -281,7 +300,7 @@ permissions:
 jobs:
   release:
     steps:
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: projects/X/locations/global/workloadIdentityPools/gh/providers/gh
           service_account: ci-signer@project.iam.gserviceaccount.com
@@ -289,8 +308,10 @@ jobs:
       - name: Sign AAB via KMS
         run: |
           gcloud kms ... # 產生簽章請求
+          # JDK 9+ 的 SunPKCS11 是內建 provider，用 -addprovider 以名稱載入、-providerArg 指定設定檔。
+          # （舊寫法 -providerClass sun.security.pkcs11.SunPKCS11 在 JDK 21 仍可用，兩者擇一）
           jarsigner -keystore NONE -storetype PKCS11 \
-            -providerClass sun.security.pkcs11.SunPKCS11 \
+            -addprovider SunPKCS11 \
             -providerArg pkcs11.cfg \
             app-release.aab key-alias
 ```
@@ -299,7 +320,8 @@ jobs:
 
 ```yaml
 # .github/workflows/secrets.yml
-- uses: trufflesecurity/trufflehog@main
+# 鎖定版本，理由同上（最佳做法是鎖 commit SHA）
+- uses: trufflesecurity/trufflehog@v3.100.1
   with:
     extra_args: --only-verified --fail
 ```
@@ -360,6 +382,7 @@ GPL/AGPL/SSPL 預設禁用；商業專案使用 GPL library 需法務簽核並�
 - `@platform-modernization-2026`：升級 Gradle/AGP 後需重生 SBOM、重跑 OSV-Scanner。
 - `@observability-strategy`：把 SCA 失敗、簽章驗證失敗事件納入告警。
 - `@project-bootstrapping`：新專案直接套用本 skill 的 Version Catalog + 鎖版本範例。
+- `@data-layer-mastery`：App 內加密儲存（Android Keystore）由它負責；本 skill 只管建置與發版端的密鑰。
 
 ## Quick Checklist
 

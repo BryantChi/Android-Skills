@@ -5,7 +5,8 @@
 ## 🆕 Latest Updates（2026-12）
 
 - 技能資料夾改為小寫連字號命名（例如 `android_skill_index` → `android-skill-index`），符合 [agentskills.io](https://agentskills.io) 開放規格，各家工具才能正確載入。
-- 新增安裝腳本 `scripts/install.ps1`、`scripts/install.sh`，一次裝到各工具的技能目錄。
+- 新增安裝腳本 `scripts/install.ps1`、`scripts/install.sh`，一次裝到各工具的技能目錄；預設一併安裝固定版本的 Google 官方 [Android Skills](https://github.com/android/skills)（v1.0.24，42 個）。
+- 與官方技能重疊的主題，操作步驟改為引用官方技能，本 repo 只保留架構與決策層；對照表見 [`official-skills.md`](./android-skill-index/references/official-skills.md)。
 - 各工具教學依 2026-12-02 官方文件全面改寫，主要變動：
   - **改名 / 取代**：Cursor → Grok Build、Windsurf → Devin Desktop（Cascade 已移除）、Gemini CLI → Antigravity CLI、Amazon Q Developer → Kiro
   - **停止服務**：Roo Code（2026-05-15）；ChatGPT Custom GPT 將於 2026-12-11 退役
@@ -25,7 +26,7 @@
 
 外部引用更新：把舊的 `@observability_first` / `@devops_and_security` 改為新名。
 
-版本基準：統一記錄在 [`android-skill-index/references/versions.md`](./android-skill-index/references/versions.md)（查證日 2026-12-02）。
+版本基準：統一記錄在 [`android-skill-index/references/versions.md`](./android-skill-index/references/versions.md)（查證日 2026-12-04）。
 
 ---
 
@@ -60,11 +61,11 @@
 | 7 | `data-layer-mastery` | Room（含 Room 3）、Retrofit、Offline-First、Sync Manager、Proto DataStore | `data-layer-mastery/SKILL.md` |
 | 8 | `navigation-patterns` | Navigation 2.x / Navigation 3 選型、Deep Links、Predictive Back | `navigation-patterns/SKILL.md` |
 | 9 | `legacy-rapid-expansion` | 舊專案快速擴充、Islanding | `legacy-rapid-expansion/SKILL.md` |
-| 10 | `tech-stack-migration` | View→Compose、Rx→Flow、Dagger→Hilt、kapt→KSP2（**唯一權威**） | `tech-stack-migration/SKILL.md` |
+| 10 | `tech-stack-migration` | View→Compose、Rx→Flow、Dagger→Hilt、kapt→KSP2 | `tech-stack-migration/SKILL.md` |
 | 11 | `testing-legacy-strategies` | Characterization、Robolectric、Roborazzi、Compose Preview Screenshot | `testing-legacy-strategies/SKILL.md` |
 | 12 | `deep-performance-tuning` | Macrobenchmark、Baseline/Startup Profiles、Perfetto、JankStats、R8 | `deep-performance-tuning/SKILL.md` |
-| 13 | `release-automation` | CI Quality Gates、Configuration Cache 9、Fastlane、Play Integrity、Cert Pinning | `release-automation/SKILL.md` |
-| 14 | `crash-monitoring` | Firebase Crashlytics（BoM 35.x）、ANR Watchdog、Timber、Play Console 警報聯動 | `crash-monitoring/SKILL.md` |
+| 13 | `release-automation` | CI Quality Gates、Configuration Cache 9、Fastlane、Play Integrity、Cert Pinning（選用） | `release-automation/SKILL.md` |
+| 14 | `crash-monitoring` | Firebase Crashlytics（BoM 35.x）、主執行緒阻塞 Watchdog、Timber、Play Console 警報聯動 | `crash-monitoring/SKILL.md` |
 | 15 | `kotlin-multiplatform` | KMP 2.1、Ktor 3.x、SQLDelight 2.x、iOS Interop、CMP 決策 | `kotlin-multiplatform/SKILL.md` |
 | 16 | `observability-strategy` | SLI/SLO 設計、告警閾值矩陣、event schema、feedback loop（設計層） | `observability-strategy/SKILL.md` |
 | 17 | `supply-chain-security` | OSV-Scanner、SBOM、SLSA、Sigstore、Signing & Secrets、License | `supply-chain-security/SKILL.md` |
@@ -129,17 +130,21 @@
 
 ## 安裝技能
 
-在本 repo 根目錄執行安裝腳本，一次把 17 個技能複製到各工具會讀的目錄（指令與目錄對照見 [README 的安裝說明](./README.md)）：
+在本 repo 根目錄執行安裝腳本（需要 git），一次把本 repo 的 17 個技能和 Google 官方的 42 個 Android Skills 複製到各工具會讀的目錄：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/install.ps1
 ```
 
 ```bash
-bash scripts/install.sh
+sh scripts/install.sh
 ```
 
-腳本會裝到 `~/.agents/skills`、`~/.claude/skills`，以及（該工具已安裝時）`~/.gemini/config/skills`、`~/.cline/skills`。
+- 第一個指令給 Windows（PowerShell 5.1 與 7 都可以；有 PowerShell 7 也可用 `pwsh -File scripts/install.ps1`）。
+- 第二個指令給 macOS、Linux、WSL、Git Bash。
+- 不想裝官方技能時加 `-NoOfficial` / `--no-official`；只想看會裝什麼加 `-DryRun` / `--dry-run`。
+
+腳本會裝到 `~/.agents/skills`、`~/.claude/skills`，以及（該工具已安裝時）`~/.gemini/config/skills`、`~/.cline/skills`。官方技能的版本固定在 `scripts/official-skills.ref`，每台電腦裝到的內容相同。跨系統注意事項（WSL、Windows 路徑長度、換行）與其他安裝官方技能的方式（Android CLI、Claude Code / Codex plugin），見 [README 的安裝說明](./README.md#-安裝與使用)。
 
 **注意**：腳本是「複製」不是「連結」。之後修改了 repo 裡的 SKILL.md，要重跑一次腳本，各工具才會讀到新版。
 
@@ -166,7 +171,7 @@ bash scripts/install.sh
 | GitHub Copilot（VS Code / CLI） | 維護中；VS Code 舊 Local harness 預計 2027-02 移除 | `~/.copilot/skills`、`~/.agents/skills` | `/技能名` | ✅ |
 | Antigravity（App / IDE / CLI `agy`） | 維護中；已取代 Gemini CLI | `~/.gemini/config/skills` | `/技能名` | ✅ |
 | Gemini CLI | 2026-06-18 起由 Antigravity CLI 取代，只剩企業授權與付費 API key 用戶可用 | `~/.gemini/skills`、`~/.agents/skills` | 自動觸發（會跳同意提示） | ✅ |
-| Grok Build（原 Cursor） | 2026-11-30 改名 | `~/.agents/skills`、`~/.cursor/skills`、`~/.claude/skills` | `/` 選單 | ✅ |
+| Grok Build（原 Cursor） | 2026-11-30 改名 | 桌面版：`~/.agents/skills`、`~/.cursor/skills`、`~/.claude/skills`；TUI：`~/.grok/skills`、`~/.agents/skills` | `/` 選單（TUI：`/技能名`） | ✅ |
 | Devin Desktop（原 Windsurf） | 2026-06-02 改名；Cascade 已移除 | `~/.config/devin/skills`、`~/.agents/skills` | `/技能名` | ✅ |
 | Cline | 維護中 | `~/.cline/skills`（不讀 `~/.agents`） | `/技能名` | ✅（需 `~/.cline` 已存在） |
 | OpenCode | V2 | `~/.config/opencode/skills`、`~/.claude/skills`、`~/.agents/skills` | `@技能ID` | ✅ |
@@ -176,7 +181,7 @@ bash scripts/install.sh
 | Open Interpreter | 已改寫為 Rust 版（基於 Codex） | `~/.agents/skills` | 見官方文件 | ✅ |
 | Open WebUI | 維護中 | 不讀本機目錄，需匯入 | `$技能名`、`/` 選單 | ❌ 手動匯入 |
 | claude.ai | 維護中 | 上傳 ZIP | 自動觸發 | ❌ 手動上傳 |
-| ChatGPT | Skills 限部分方案；Custom GPT 2026-12-11 退役 | 上傳 | 自動觸發，部分介面可用 `@` | ❌ 手動上傳 |
+| ChatGPT | 上傳技能限 Business、Enterprise、Healthcare、Edu；Custom GPT 2026-12-11 退役 | 上傳 | 自動觸發，或 `@技能名` | ❌ 手動上傳 |
 | Aider、LLM CLI、Fabric、Ollama、Google AI Studio | 不支援技能 | — | 手動餵檔 | — |
 | Roo Code | **2026-05-15 已停止服務** | — | — | — |
 
@@ -265,12 +270,21 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 #### Grok Build（原 Cursor）
 
-- **現況**：SpaceX 於 2026-08 完成收購 Cursor，2026-11-30 改名 Grok Build；桌面版改稱 Grok Build desktop app，Cursor CLI 改為 Grok Build TUI（指令 `grok`）。改名資訊來自 cursor.com 首頁與官方論壇，官方公告頁本次查證時無法讀取。
-- **安裝**：桌面版 <https://cursor.com/download>；TUI：`curl -fsSL https://x.ai/cli/unified/install.sh | bash`
-- **技能目錄**：個人 `~/.agents/skills/`、`~/.cursor/skills/`，並相容 `~/.claude/skills/`、`~/.codex/skills/`；TUI 另讀 `~/.grok/skills/`。
-- **使用**：自動觸發，或輸入 `/` 從選單挑技能。舊教學的 `@技能名` 寫法官方文件沒有提到。
-- **專案規則檔**：`.cursor/rules/*.mdc`（只認 `.mdc` 副檔名，放 `.md` 會被忽略）、`AGENTS.md`。
-- **官方文件**：<https://docs.grok.com/build/agents-window/skills>
+- **現況**：SpaceX 於 2026-08-14 完成收購 Cursor（[官方部落格](https://cursor.com/blog/joining-spacex)），2026-11-30 改名 Grok Build（官方論壇公告；cursor.com changelog 頂端也有「Cursor is now Grok Build」橫幅）。桌面版改稱 Grok Build desktop app（文件裡叫 Agents Window）；終端機版本是 Grok Build TUI，原本用 Cursor CLI 的人改用它，指令是 `grok`（安裝腳本也會建立 `agent` 這個別名）。
+- **安裝**：
+  - 桌面版：<https://cursor.com/download>（查證時頁面文字仍寫 Cursor，尚未跟著改名）
+  - TUI（macOS / Linux）：`curl -fsSL https://x.ai/cli/unified/install.sh | bash`
+  - TUI（Windows PowerShell）：`irm https://x.ai/cli/unified/install.ps1 | iex`
+- **技能目錄**：桌面版和 TUI 讀的目錄不同，**只有 `~/.agents/skills/` 兩邊都讀**（安裝腳本已涵蓋）。
+  - 桌面版：個人 `~/.agents/skills/`、`~/.cursor/skills/`，並相容 `~/.claude/skills/`、`~/.codex/skills/`；專案 `.agents/skills/`、`.cursor/skills/`。
+  - TUI：個人 `~/.grok/skills/`、`~/.agents/skills/`；專案 `.grok/skills/`。
+- **使用**：自動觸發。桌面版在對話框輸入 `/` 從選單挑技能；TUI 用 `/技能名`，`/skills` 開啟管理介面。舊教學的 `@技能名` 寫法官方文件沒有提到。
+- **專案規則檔**：兩邊都讀 `AGENTS.md`（專案根目錄與子目錄）。
+  - 桌面版：`.cursor/rules/*.mdc`，只認 `.mdc` 副檔名，放 `.md` 會被忽略。
+  - TUI：`.grok/rules/*.md`，並相容讀 `.cursor/rules/`、`.claude/rules/` 底下的 `*.md`（不讀 `.mdc`）。
+  - 想兩邊共用的規則，最簡單是寫進 `AGENTS.md`。
+- **官方文件**：<https://docs.grok.com/build/agents-window/skills>、<https://docs.grok.com/build/agents-window/rules>、<https://docs.grok.com/build/features/skills-plugins-marketplaces>
+- **查證限制**：grok.com 的正式改名公告頁在查證時回應 403（拒絕自動存取），改名日期取自官方論壇公告。
 
 #### Devin Desktop（原 Windsurf）
 
@@ -299,6 +313,7 @@ npm install -g @opencode/cli
 ```
 
 - **現況**：已進入 V2；舊 npm 套件名 `opencode-ai` 已不在官方 README，照舊指令可能裝到 V1。
+- **npm 12 注意**：npm 12 預設只執行白名單（`allow-scripts`）內套件的安裝腳本，而 `@opencode/cli` 必須靠 postinstall 腳本完成安裝；被擋下時執行 `opencode` 會出現「postinstall script was not run」。改用 `npm install -g @opencode/cli --allow-scripts=@opencode/cli`，或直接用上面的 curl 安裝。
 - **技能目錄**：個人 `~/.config/opencode/skills/`、`~/.claude/skills/`、`~/.agents/skills/`；兩邊有同名技能時以 `.agents` 那份為準。技能 ID 取自資料夾路徑。
 - **使用**：自動觸發，或在提示裡寫 `@技能ID`。內建 `plan` agent 只規劃不改檔，用 **Shift+Tab** 切換（或 `/agents`）。
 - **專案規則檔**：`AGENTS.md`；沒有時改讀 `CLAUDE.md`。
@@ -320,10 +335,13 @@ npm install -g @opencode/cli
 #### Kiro（原 Amazon Q Developer）
 
 - **現況**：Amazon Q Developer 的 IDE 外掛 2027-04-30 停止支援，而且不支援技能；Q Developer CLI 已改名 Kiro CLI（指令 `kiro-cli`，舊版用 `q update` 升級）。
-- **安裝 Kiro CLI**：`curl -fsSL https://cli.kiro.dev/install | bash`
-- **技能目錄**：`~/.kiro/skills/`、專案 `.kiro/skills/`；Kiro CLI 3.7.1 起也讀 `~/.agents/skills/`。Kiro IDE 是否讀 `~/.agents/skills` 官方沒寫，不確定時手動複製到 `~/.kiro/skills/`。
-- **使用**：自動觸發，或 `/技能名`。自訂 agent 預設不載入技能，要在它的 `resources` 欄位加上 `skill://` 路徑。
-- **專案規則檔**：`.kiro/steering/*.md`（舊的 `.amazonq/rules` 仍會讀）、`AGENTS.md`。
+- **安裝 Kiro CLI**（macOS / Linux）：`curl -fsSL https://cli.kiro.dev/install | bash`。官方安裝頁把這行列在 macOS 段落，但腳本本身也支援 Linux。
+- **技能目錄**：IDE 與 CLI 都讀 `~/.kiro/skills/`、專案 `.kiro/skills/`，同名時專案層級優先。
+  - Kiro CLI 3.7.1 起也讀 `~/.agents/skills/` 與專案 `.agents/skills/`；同一層級同名時 `.kiro` 那份優先。
+  - **Kiro IDE 官方文件與 changelog 都沒寫會讀 `~/.agents/skills`**，用 IDE 時請手動複製到 `~/.kiro/skills/`。
+- **使用**：自動觸發，或 `/技能名`（名稱後面的文字會當作額外脈絡）。
+- **自訂 agent**：官方兩頁文件說法相反。技能頁寫「預設不載入技能，要在 `resources` 加 `skill://` 路徑」；設定參考頁則寫「預設會繼承 steering、技能與 `AGENTS.md`」，可用 `kiro-cli settings chat.disableInheritingDefaultResources true` 關閉。若技能沒被載入，在 agent 的 `resources` 明確加上 `skill://.kiro/skills/**/SKILL.md` 最保險。
+- **專案規則檔**：`.kiro/steering/*.md`（全域 `~/.kiro/steering/`）、`AGENTS.md`。舊的 `.amazonq` 資料夾只有 Kiro CLI 官方寫明仍會讀。
 - **官方文件**：<https://kiro.dev/docs/skills/>
 
 #### Open Interpreter
@@ -374,8 +392,12 @@ Compress-Archive -Path coding-style-conventions -DestinationPath coding-style-co
 #### ChatGPT
 
 - **上傳技能**：側邊欄 Plugins → Skills 分頁 → Add → Upload from your computer。上傳後會先掃描，結果可能是「Needs Review」或「Blocked」。
-- **適用方案**：說明中心列的是 Business、Enterprise、Healthcare、Edu，沒有列 Plus、Pro。
-- **官方說法不一致**：說明中心說技能會自動使用；learn.chatgpt.com 則說單獨的技能只能在 ChatGPT 桌面版與 Codex 使用、包成 plugin 才能在網頁和手機用，並可用 `@` 選技能。請以你的方案與介面實際顯示為準。
+- **適用方案**：說明中心列的是 Business、Enterprise、Healthcare、Edu，沒有列 Plus、Pro（Plugins 目錄本身則各方案都有）。
+- **使用**：ChatGPT 會自動挑選技能，也可以輸入 `@` 手動選。
+- **哪些介面能用**：官方文件分兩種情況寫，不是互相矛盾：
+  - 「單獨技能」（learn.chatgpt.com 的寫法）：只在 ChatGPT 桌面版、Codex CLI 與 IDE 擴充可用。
+  - 包進 plugin 的技能：網頁、桌面、手機版都能用。
+  - 從網頁側邊欄上傳到工作區的技能，能不能在網頁和手機直接用，說明中心只寫「依產品與介面而異」，沒有明說。要確保各介面都能用，就把技能包成 plugin。
 - **Custom GPT 將於 2026-12-11 退役**（FedRAMP 與核准延期的 Enterprise 工作區延到 2027-02-28）。舊教學「用 Custom GPT 模擬技能」的做法已不適用；官方遷移方式是轉成 plugin，GPT 的 instructions 會變成 plugin 裡的一個技能。
 - **官方文件**：<https://help.openai.com/en/articles/20001066-skills-in-chatgpt>、<https://help.openai.com/en/articles/20001519-custom-gpt-retirement-and-migration-faq>
 

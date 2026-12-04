@@ -18,7 +18,7 @@ metadata:
 - Scenario C：舊專案模組拆分，Hilt 已存在
 - Scenario F：KMP 共用模組與 Android 端 DI 整合
 - 設計 User Session / Tenant Session 等 Custom Scope
-- 多模組間以 EntryPoint 安全存取服務
+- 多模組間以「介面 + 建構子注入」存取服務；Hilt 無法注入的類別才用 EntryPoint
 - 用 Multi-binding 做 plugin 架構
 
 ## When NOT to Use
@@ -40,7 +40,7 @@ metadata:
 1. **盤生命週期**：列出實際 scope（App / User / Activity / Screen），對應到 Hilt 內建 component 或 Custom Component。
 2. **設計 Module 邊界**：依模組（network / database / repository / usecase）分檔，避免一檔過大。
 3. **Qualifier**：相同型別不同實例（IO/Default/Main dispatcher、Auth/NoAuth client）用 qualifier 區分。
-4. **跨模組存取**：用 `@EntryPoint` 而非全域 singleton；遠離 `applicationContext.applicationContext as App`。
+4. **跨模組存取**：介面放 `core` 的 api 模組、實作模組提供綁定、使用端用建構子注入（dependency inversion）；`@EntryPoint` 只用於 ContentProvider 等 Hilt 不支援注入的類別。遠離 `applicationContext.applicationContext as App`。
 5. **測試**：`@TestInstallIn(replaces = [RealModule::class])` + `HiltAndroidRule`，可重組整個 graph。
 
 ## Practical Notes
@@ -51,8 +51,8 @@ metadata:
 |------|----------|
 | 編譯器 | KSP 2.x（**不用 kapt**） |
 | Hilt 版本 | 2.52+ |
-| Compose ViewModel | `hiltViewModel<VM, Factory> { factory.create(...) }` |
-| Worker | `@HiltWorker` + `HiltWorkerFactory` |
+| Compose ViewModel | `hiltViewModel<VM, Factory> { factory.create(...) }`，來自 `androidx.hilt:hilt-lifecycle-viewmodel-compose`（import `androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel`） |
+| Worker | `@HiltWorker` + `HiltWorkerFactory`；Application 需實作 `Configuration.Provider`，並移除 WorkManager 預設 initializer |
 | 第三方無法注入 | `@EntryPoint` from non-Hilt class |
 | 測試替換 | `@TestInstallIn(replaces = [...])` |
 | Scope 過度設計風險 | **能用 `@Singleton` 解決就不要建 Custom Component** |
@@ -75,28 +75,45 @@ Qualifier: @IoDispatcher, @AuthenticatedClient
 驗收: Quick Checklist
 ```
 
+## 選型：Hilt 還是其他 DI
+
+只列有出處的事實；本技能內容以 Hilt 為主。
+
+- **Android-only 專案**：Android 官方推薦 Hilt（[Dependency injection with Hilt](https://developer.android.com/training/dependency-injection/hilt-android)）。
+- **業界案例**：Cash App（[Cash Android Moves to Metro](https://code.cash.app/cash-android-moves-to-metro)）與 Square（[Metro Migration at Square Android](https://engineering.block.xyz/blog/metro-migration-at-square-android)）已從 Dagger 2 + Anvil 遷到 Metro，並公開了建置時間的量測數據。但要注意：
+  - 兩家都是從 **Dagger + Anvil** 遷移，不是從 Hilt 遷移，不能直接套用到 Hilt 專案的評估。
+  - Square 的文章指出 Metro 目前沒有提供穩定的擴充點（extension points），擴充需求要自行承擔變動風險。
+- **KMP 共享層**：【推論】Hilt 綁定 Android，KMP 的 commonMain 需要 Hilt 以外的方案（例如 Koin、kotlin-inject、Metro）——依據：Hilt 的元件階層建立在 Android 類別上；尚未逐一查證各方案的 KMP 支援現況，選用前請查各自官方文件。
+
 ## Assisted Injection
 
 ### Compose ViewModel 接導航參數
 
+`SavedStateHandle` 由 Hilt 照一般依賴注入，只有導航參數（`productId`）標 `@Assisted`。`hiltViewModel` 來自 `androidx.hilt:hilt-lifecycle-viewmodel-compose`。
+
 ```kotlin
+import androidx.compose.runtime.Composable
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+
 @HiltViewModel(assistedFactory = DetailViewModel.Factory::class)
 class DetailViewModel @AssistedInject constructor(
     @Assisted private val productId: String,
-    @Assisted savedStateHandle: SavedStateHandle,
+    savedStateHandle: SavedStateHandle,
     private val repository: ProductRepository,
 ) : ViewModel() {
     @AssistedFactory
-    interface Factory {
-        fun create(productId: String, savedStateHandle: SavedStateHandle): DetailViewModel
-    }
+    interface Factory { fun create(productId: String): DetailViewModel }
 }
 
 @Composable
 fun DetailScreen(productId: String) {
-    val viewModel = hiltViewModel<DetailViewModel, DetailViewModel.Factory> { factory ->
-        factory.create(productId, createSavedStateHandle())
-    }
+    val viewModel = hiltViewModel<DetailViewModel, DetailViewModel.Factory> { factory -> factory.create(productId) }
 }
 ```
 
@@ -115,6 +132,8 @@ class SyncWorker @AssistedInject constructor(
 }
 ```
 
+用 `@HiltWorker` 時，Application 必須實作 `Configuration.Provider`、把注入的 `HiltWorkerFactory` 設進 WorkManager 設定，並從 AndroidManifest 移除 WorkManager 的預設 initializer（因為改了 WorkManager 的設定）。步驟見官方 [Hilt and Jetpack integrations](https://developer.android.com/training/dependency-injection/hilt-jetpack)。
+
 ## Custom Hilt Components — 決策矩陣
 
 | 情境 | 建議 |
@@ -122,11 +141,13 @@ class SyncWorker @AssistedInject constructor(
 | 同 App 全程都需要的服務 | `@Singleton` 即可 |
 | 跨多個 Activity，但 Activity 重建不重生 | `@ActivityRetainedScoped` |
 | 單一 Activity / Fragment / ViewModel 範圍 | 內建對應 scope |
-| 登入後才存在、登出時應釋放的服務 | **Custom Component（推薦）** |
-| 多租戶 app 切換 tenant 時釋放 | **Custom Component** |
+| 登入後才存在、登出時應釋放的服務 | 先用 `@Singleton` 的 session holder 保存可為 null 的狀態（登出時清空）；真的有一整組服務要跟著獨立生命週期建立與釋放，才考慮 Custom Component |
+| 多租戶 app 切換 tenant 時釋放 | 同上：先評估 session holder，真有獨立生命週期再用 Custom Component |
 | 「我覺得這樣比較乾淨」但無生命週期理由 | ❌ 不要做 |
 
-### User Session 範例
+Dagger 官方（[Hilt custom components](https://dagger.dev/hilt/custom-components)）提醒：不是每個情境都值得一個 custom component，每多一個 component 就多一份理解與維護成本。
+
+### User Session 範例（確定需要 Custom Component 時）
 
 ```kotlin
 @Scope
@@ -154,7 +175,9 @@ interface UserSessionEntryPoint {
 class UserSessionManager @Inject constructor(
     private val componentBuilder: Provider<UserSessionComponentBuilder>,
 ) {
-    private var component: UserSessionComponent? = null
+    // 下方 entryPoint() 是 public inline 函式，會被內嵌到呼叫端，不能存取 private 成員；
+    // 改成 @PublishedApi internal 才能編譯，且仍不對模組外公開
+    @PublishedApi internal var component: UserSessionComponent? = null
 
     fun login(user: User) {
         component = componentBuilder.get().setUser(user).build()
@@ -213,9 +236,11 @@ class PaymentService @Inject constructor(
 }
 ```
 
-## EntryPoint：跨模組安全存取
+## 跨模組存取與 EntryPoint
 
-當 `feature:a` 想用 `feature:b` 的服務，**不要直接 import**。改放在 `core:domain` 介面 + `feature:b` 實作 + `feature:a` 透過 EntryPoint 取。
+當 `feature:a` 想用 `feature:b` 的服務，**不要直接 import**。依官方模組化指南的 dependency inversion：介面放 `core` 的 api 模組，`feature:b`（或其 impl 模組）實作並用 Hilt module 綁定，`feature:a` 只依賴介面、用**建構子注入**取得（見下方 §Module Organization 的 API/Impl 分離）。
+
+`@EntryPoint` 不是跨模組存取的工具，它只用在 Hilt 不支援注入的類別（例如 ContentProvider、第三方 callback）：
 
 ```kotlin
 @EntryPoint
@@ -326,8 +351,9 @@ app implementation core:network:impl
 
 - [ ] kapt 完全移除，全用 KSP 2.x
 - [ ] ViewModel 動態參數一律用 `@AssistedInject` + `hiltViewModel<VM, Factory>`
-- [ ] Custom Component 僅在「真有獨立生命週期」時建立，並有對應的 lifecycle owner
-- [ ] 跨模組存取走 `@EntryPoint` 或 `core` 介面，禁止直接 import 對方 impl
+- [ ] Custom Component 僅在「真有獨立生命週期」時建立（先評估 `@Singleton` session holder），並有對應的 lifecycle owner
+- [ ] 跨模組存取走 `core` 介面 + 建構子注入，禁止直接 import 對方 impl；`@EntryPoint` 只用於 Hilt 不支援注入的類別
+- [ ] 用 `@HiltWorker` 時 Application 已實作 `Configuration.Provider` 並移除預設 initializer
 - [ ] Qualifier 區分同型別不同實例
 - [ ] Dispatcher 一律用 `@IoDispatcher` 等 qualifier 注入，不直接寫 `Dispatchers.IO`
 - [ ] 測試用 `@TestInstallIn` 替換整個 module；單一 case 用 `@UninstallModules` + `@BindValue`

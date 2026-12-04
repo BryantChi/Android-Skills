@@ -8,6 +8,16 @@ metadata:
 
 # Navigation Patterns
 
+## 與官方 Android Skills 的分工
+
+本技能負責導航函式庫選型、路由與 Deep Link 設計、跨模組 Navigator 架構與導航測試。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| Navigation 3 導入、Nav2→Nav3 逐步遷移、Nav3 recipes（轉場、deep link、dialog） | `navigation-3` |
+| 返回手勢 / Predictive Back（`NavigationBackHandler`、從舊 `BackHandler` 遷移） | `navigation-event` |
+| Nav3 `SceneStrategy` 多窗格（list-detail / supporting pane） | `adaptive` |
+
 ## Instructions
 
 當問題涉及路由設計、Deep Link、跨模組導航、Predictive Back、Back Stack 行為、Navigation 測試時載入。Adaptive layout（list-detail / supporting pane）由 `@ui-ux-engineering` 接管，本 skill 提供導航接合。
@@ -50,7 +60,7 @@ metadata:
 1. **路由型別化**：所有路由用 `@Serializable` data class，禁字串路由。
 2. **Deep Link 規劃**：先列 URI matrix（domain × path × query），再對應到 route。
 3. **跨模組 API**：`core:navigation` 定義 `Navigator` 介面，feature module 提供導航 token / serializable route。
-4. **Back Handling**：自訂返回用 `PredictiveBackHandler`（Nav3 的 `NavDisplay` 已內建返回與 predictive back，不要再自刻一套）；ViewModel 不持有 NavController / back stack。
+4. **Back Handling**：用 Nav3 時交給 `NavDisplay` 內建的返回與 predictive back 處理，不要再自刻一套；其他自訂返回首選 `NavigationBackHandler`（細節見官方 `navigation-event`）；ViewModel 不持有 NavController / back stack。
 5. **Testing**：Nav2 用 `TestNavHostController` + `composeTestRule`，驗證 route + arguments + back stack；Nav3 的 back stack 是自己持有的 list，直接斷言其內容。
 
 ## Practical Notes
@@ -60,8 +70,8 @@ metadata:
 | 元件 | 版本 | 備註 |
 |------|------|------|
 | Navigation 2.x | `navigation-compose` 2.8+ | type-safe routes 從 2.8 起支援 |
-| Navigation 3 | `navigation3-*` 1.x | 需 compileSdk 36+；ViewModel 綁 entry 需另加 `androidx.lifecycle:lifecycle-viewmodel-navigation3` |
-| `PredictiveBackHandler` | `androidx.activity:activity-compose` | 穩定、未棄用；底層新 API 為 `androidx.navigationevent`（`NavigationBackHandler`） |
+| Navigation 3 | `navigation3-*`（版本見 versions.md） | 需 compileSdk 36+；ViewModel 綁 entry 需另加 `androidx.lifecycle:lifecycle-viewmodel-navigation3` |
+| `NavigationBackHandler` | `androidx.navigationevent:navigationevent-compose`（版本見 versions.md） | 自訂返回的首選 API；舊的 `BackHandler` / `PredictiveBackHandler`（`activity-compose`）未棄用，但官方建議往 NavigationEvent 遷移 |
 | Predictive back | targetSdk 36 + Android 16 裝置預設啟用 | 此時 `onBackPressed` 不再被呼叫；暫時退出可設 `enableOnBackInvokedCallback="false"` |
 | Type-safe routes | `@Serializable` + Kotlinx Serialization | 不用 String 路徑 |
 | Navigation Testing | `androidx.navigation:navigation-testing` | 可注入 fake destinations |
@@ -74,7 +84,7 @@ Deep Link 矩陣:
   - https://example.com/product/{id}  → DetailRoute(id)
   - app://example/checkout            → CheckoutRoute
 跨模組導航介面: core:navigation/Navigator.kt
-Back Handling: PredictiveBackHandler in screens with custom back
+Back Handling: NavigationBackHandler in screens with custom back（Nav3 交給 NavDisplay）
 測試: TestNavHostController in androidTest/
 驗收: Quick Checklist
 ```
@@ -226,7 +236,7 @@ fun AppNavHost(
 
 ## Predictive Back Animation
 
-targetSdk 36 且跑在 Android 16 以上裝置時，系統 predictive back 動畫預設啟用，`onBackPressed` 不再被呼叫、`KEYCODE_BACK` 不再派發；所有返回邏輯必須走 `OnBackPressedCallback` / `BackHandler` / `PredictiveBackHandler`。尚未完成遷移時，可在 `AndroidManifest.xml` 暫時退出：
+targetSdk 36 且跑在 Android 16 以上裝置時，系統 predictive back 動畫預設啟用，`onBackPressed` 不再被呼叫、`KEYCODE_BACK` 不再派發；所有返回邏輯必須走 callback 型 API（新程式碼首選 `NavigationBackHandler`）。尚未完成遷移時，可在 `AndroidManifest.xml` 暫時退出：
 
 ```xml
 <!-- 暫時退出系統動畫；OnBackPressedCallback 與 Compose BackHandler 仍會被呼叫 -->
@@ -235,25 +245,9 @@ targetSdk 36 且跑在 Android 16 以上裝置時，系統 predictive back 動�
 
 ### Compose 端
 
-```kotlin
-@Composable
-fun EditScreen(state: EditState, onBack: () -> Unit) {
-    PredictiveBackHandler(enabled = state.hasUnsavedChanges) { progress ->
-        try {
-            progress.collect { event ->
-                // 0.0 → 1.0；可同步動畫進度
-                animatableOffset.snapTo(event.progress * screenWidth)
-            }
-            // 完成
-            confirmDiscard()
-            onBack()
-        } catch (_: CancellationException) {
-            // 使用者取消（鬆手返回）
-            animatableOffset.animateTo(0f)
-        }
-    }
-}
-```
+- **用 Nav3**：返回手勢與 predictive back 動畫由 `NavDisplay` 內建處理，畫面只需改 back stack，不要再自己掛返回 handler。
+- **其他自訂返回**（例如有未儲存變更時攔截）：首選 `NavigationBackHandler`（`androidx.navigationevent:navigationevent-compose`，版本見 versions.md）。手勢進度從傳入的 `NavigationEventState` 的 `transitionState` 讀取，完成與取消分別走 `onBackCompleted` / `onBackCancelled`；取消時要把跟著手勢走的動畫狀態還原。寫法、dispatcher 階層與從舊 `BackHandler` / `PredictiveBackHandler` 遷移的步驟見官方 `navigation-event`。
+- 舊的 `BackHandler` / `PredictiveBackHandler` 未棄用，既有程式碼可繼續運作，排入遷移即可。
 
 ### 返回轉場客製（Navigation 2.x）
 
@@ -400,27 +394,7 @@ fun AppNavDisplay() {
 
 ### 轉場動畫
 
-`NavDisplay` 層級用 `transitionSpec`（前進）、`popTransitionSpec`（返回）、`predictivePopTransitionSpec`（predictive back 手勢）；單一 entry 用 metadata 覆寫（`NavDisplay.TransitionKey` / `PopTransitionKey` / `PredictivePopTransitionKey`）：
-
-```kotlin
-NavDisplay(
-    backStack = backStack,
-    onBack = { backStack.removeLastOrNull() },
-    transitionSpec = {
-        slideInHorizontally(initialOffsetX = { it }) togetherWith
-            slideOutHorizontally(targetOffsetX = { -it })
-    },
-    popTransitionSpec = {
-        slideInHorizontally(initialOffsetX = { -it }) togetherWith
-            slideOutHorizontally(targetOffsetX = { it })
-    },
-    predictivePopTransitionSpec = {
-        slideInHorizontally(initialOffsetX = { -it }) togetherWith
-            slideOutHorizontally(targetOffsetX = { it })
-    },
-    entryProvider = entryProvider { /* ... */ },
-)
-```
+`NavDisplay` 層級用 `transitionSpec`（前進）、`popTransitionSpec`（返回）、`predictivePopTransitionSpec`（predictive back 手勢）；單一 entry 用 metadata 覆寫（`NavDisplay.TransitionKey` / `PopTransitionKey` / `PredictivePopTransitionKey`）。完整寫法見官方 `navigation-3` 的 animations recipe。
 
 ### Deep Link（1.2.0 起）
 
@@ -449,18 +423,9 @@ deep link 帶進來的參數一樣要當 untrusted input 校驗（見 §進入�
 
 ### 從 Navigation 2 遷移
 
-官方遷移指南**假設一次性完成**，不涵蓋 Nav2 與 Nav3 漸進式並存的做法。對照：
-
-| Navigation 2 | Navigation 3 |
-|---|---|
-| `NavHost` | `NavDisplay` |
-| `composable<T>` | `entry<T>` |
-| `navigation()` 巢狀圖 | 刪除，改為扁平的 key |
-| `dialog<T>` | `entry<T>(metadata = DialogSceneStrategy.dialog())` + `DialogSceneStrategy` |
-| `navDeepLink<T>` | `UriDeepLinkMatcher`；自訂參數型別用 `DeepLinkSerializer` 取代 `NavType` |
-| 經 `savedStateHandle` 回傳結果 | `ResultEventBus`（需在 `entryDecorators` 加 `rememberResultEventBusNavEntryDecorator()`；只在記憶體中，程序被殺後不保留） |
-
-官方遷移指南**不涵蓋**：超過一層的巢狀導航、在多個 back stack 間移動的共用畫面、自訂 destination 型別。專案有這些情況時，先評估是否值得遷移。
+逐步遷移操作（API 對照、巢狀圖攤平、dialog、deep link、回傳結果）以官方 `navigation-3` 為準。決定要不要遷移前先確認：
+- 官方遷移指南**假設一次性完成**，不涵蓋 Nav2 與 Nav3 漸進式並存。
+- 官方遷移指南**不涵蓋**：超過一層的巢狀導航、在多個 back stack 間移動的共用畫面、自訂 destination 型別。專案有這些情況時，先評估是否值得遷移。
 
 ## Cross-Skill References
 
@@ -477,7 +442,7 @@ deep link 帶進來的參數一樣要當 untrusted input 校驗（見 §進入�
 - [ ] Deep Link 與 type-safe route 對應且驗證 host
 - [ ] `assetlinks.json` 部署且 `adb shell pm get-app-links` 顯示 verified
 - [ ] 沒有依賴 `onBackPressed`（targetSdk 36 + Android 16 起不再被呼叫）
-- [ ] 自訂 back 用 `PredictiveBackHandler`，含 cancellation 還原
+- [ ] 自訂 back 首選 `NavigationBackHandler`（Nav3 交給 `NavDisplay`），含取消時的狀態還原
 - [ ] 跨模組透過 `Navigator` 介面，feature 不持 NavController
 - [ ] Bottom Nav 的 saveState/restoreState 經設計，無 ViewModel 洩漏
 - [ ] Nested graph 用 `getBackStackEntry<Route>()` 取共享 VM

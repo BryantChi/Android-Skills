@@ -8,6 +8,17 @@ metadata:
 
 # Deep Performance Tuning
 
+## 與官方 Android Skills 的分工
+
+本技能負責效能問題的量測→定位→驗證流程、量化門檻與 CI 退化 gate。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| R8 keep 規則檢查、多餘規則清理、新 R8 DSL、Configuration Analyzer | `r8-analyzer` |
+| Perfetto / profiler 錄製與分析 | `android-profiler` |
+| Compose Stability / Strong Skipping、重組效能 | `jetpack-compose-performance` |
+| ANR 靜態審查與 trace 診斷 | `anr-audit-and-fix` |
+
 ## Instructions
 
 當有量測數據（Macrobenchmark、Perfetto trace、JankStats、Play Console Vitals）或明確使用者抱怨時載入。**沒有數據前不做主觀調整**。本 skill 處理「定位與優化」；指標策略與告警設計由 `@observability-strategy` 負責。
@@ -52,8 +63,8 @@ metadata:
 |------|------------|------|
 | Macrobenchmark | androidx.benchmark:macro 1.3+ | 自動化 cold/warm/hot start、frame metrics |
 | Baseline Profile Gradle Plugin | 1.3+ | 生成與打包 baseline-prof.txt |
-| Startup Profiles | 1.3+ | 啟動專屬 profile，更小更精準 |
-| Perfetto | 內建 chrome://tracing 或 ui.perfetto.dev | system + app trace 視覺化 |
+| Startup Profiles | AGP 8.1+（8.3 起預設開啟 DEX layout 優化） | Baseline Profile 的子集，用來調整 DEX 中的程式碼排列 |
+| Perfetto | ui.perfetto.dev | system + app trace 視覺化 |
 | Android Studio Profiler | Ladybug+ | Memory / CPU / Energy |
 | Native Profiler（NDK） | studio 內建 | Flame Graph |
 | LeakCanary | 2.14+ | debug-only 自動偵測洩漏 |
@@ -106,9 +117,13 @@ class StartupBenchmark {
 ```
 
 ```bash
+# task 名稱依 :benchmark 模組的 build type 設定而定，先用 ./gradlew :benchmark:tasks 確認
+#（developer.android.com 範例用 connectedCheck）
 ./gradlew :benchmark:connectedReleaseAndroidTest
 # 結果：build/outputs/connected_android_test_additional_output/.../*.json
 ```
+
+被測 App 必須依賴 `androidx.profileinstaller`，Baseline Profile 才能在裝置上安裝；少了它，量到的是「沒有 profile」的結果。
 
 ### Baseline Profile
 
@@ -121,7 +136,7 @@ class BaselineProfileGenerator {
     @Test fun generate() = rule.collect(packageName = "com.example.app") {
         pressHome()
         startActivityAndWait()
-        device.findObject(By.text("Home")).waitForExists(5_000)
+        device.wait(Until.hasObject(By.text("Home")), 5_000)   // UiObject2 沒有 waitForExists，等待一律用 device.wait
         device.findObject(By.res("home_recycler_view"))?.fling(Direction.DOWN)
         device.findObject(By.text("Detail"))?.click()
         device.wait(Until.hasObject(By.res("detail_image")), 5_000)
@@ -136,7 +151,7 @@ class BaselineProfileGenerator {
 
 效益量測：跑兩次 Macrobenchmark（含/不含 Baseline Profile）對比 P50/P95。
 
-### Startup Profile（2024+ 新功能）
+### Startup Profile
 
 ```kotlin
 // 同 BaselineProfileRule，但加 includeInStartupProfile = true
@@ -150,7 +165,7 @@ rule.collect(
 }
 ```
 
-Startup Profile 比 Baseline Profile 更小、更精準針對 cold start，可獨立打包進 dex。
+Startup Profile 是 Baseline Profile 的子集，建置時用來調整 DEX 中的程式碼排列，讓啟動用到的程式碼集中；需要開啟 R8，AGP 8.1 起提供、8.3 起預設開啟（[官方說明](https://developer.android.com/topic/performance/baselineprofiles/dex-layout-optimizations)）。
 
 ### `Application.onCreate` 優化
 
@@ -180,15 +195,15 @@ class App : Application() {
 }
 ```
 
-ContentProvider 是 cold start 殺手；用 androidx.startup 的 `tools:node="merge"` 抹除多餘 ContentProvider。
+ContentProvider 是 cold start 殺手；改用 androidx.startup 集中初始化。`tools:node="merge"` 是寫在 `InitializationProvider` 本身；要移除某個 initializer 或 provider 的自動初始化，則在該項目上用 `tools:node="remove"`。
 
 ## Perfetto Trace 流程（取代 systrace）
 
 ### 抓 trace
 
 ```bash
-# 命令列 trace 30 秒
-adb shell perfetto -o /data/misc/perfetto-traces/trace.pftrace -t 30s \
+# 用 -c 傳 config 時不能同時加 -t 等時長參數（perfetto 會拒絕），時長由 config 的 duration_ms 控制
+adb shell perfetto -o /data/misc/perfetto-traces/trace.pftrace \
   -c - --txt <<'EOF'
 buffers: { size_kb: 65536 fill_policy: DISCARD }
 data_sources: { config { name: "linux.ftrace" ftrace_config {
@@ -205,6 +220,8 @@ EOF
 adb pull /data/misc/perfetto-traces/trace.pftrace
 # 上傳到 https://ui.perfetto.dev
 ```
+
+不同情境（jank、CPU、heap）的 config 範本與錄製、分析步驟見官方 `android-profiler`。
 
 或在 App 內：
 
@@ -266,11 +283,12 @@ debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
 CI 端啟動 instrumentation tests 時 fail-on-leak：
 
 ```kotlin
+// 監聽器拿到的參數本身就是 HeapAnalysis（沒有 .heapAnalysis 屬性）
+// 注意：onHeapAnalyzedListener 在 LeakCanary 2.14 已標 deprecated（仍可編譯），替代寫法以 LeakCanary 官方文件為準
 LeakCanary.config = LeakCanary.config.copy(
-    onHeapAnalyzedListener = { result ->
-        if (result.analysisDurationMillis > 0 && result.heapAnalysis is HeapAnalysisSuccess) {
-            val leaks = (result.heapAnalysis as HeapAnalysisSuccess).applicationLeaks
-            check(leaks.isEmpty()) { "Memory leak detected: $leaks" }
+    onHeapAnalyzedListener = { analysis ->
+        if (analysis is HeapAnalysisSuccess) {
+            check(analysis.applicationLeaks.isEmpty()) { "Memory leak detected: ${analysis.applicationLeaks}" }
         }
     }
 )
@@ -289,10 +307,9 @@ adb pull /data/local/tmp/heap.hprof
 ```bash
 # 啟動 Native Profiler（需 NDK）
 # Android Studio → Profile → CPU → Native Memory Allocations
-# 或 simpleperf
-adb shell simpleperf record -p $(adb shell pidof com.example.app) -g --duration 10
-adb shell simpleperf report-html -i /data/local/tmp/perf.data
 ```
+
+也可用 simpleperf 做 CPU 取樣；注意它的 HTML 報表是電腦端腳本 `report_html.py` 產生的，不是手機上 simpleperf 的子指令。CPU / native heap 的錄製與分析流程以官方 `android-profiler` 為準。
 
 ### Bitmap 記憶體
 
@@ -314,10 +331,7 @@ AsyncImage(
 
 ### Full Mode（AGP 8.0 起預設）
 
-```properties
-# gradle.properties
-android.enableR8.fullMode=true
-```
+不必再寫 `android.enableR8.fullMode=true`；只要確認 `gradle.properties` 沒有 `android.enableR8.fullMode=false`。keep 規則檢查、多餘規則清理、AGP 9.3+ 的新 R8 DSL 與 Configuration Analyzer 一律依官方 `r8-analyzer`。
 
 ### 規則範例
 
@@ -325,22 +339,13 @@ android.enableR8.fullMode=true
 # proguard-rules.pro
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
-
-# Kotlinx Serialization
--keepattributes *Annotation*, InnerClasses
--dontnote kotlinx.serialization.AnnotationsKt
--keep,includedescriptorclasses class com.example.**$$serializer { *; }
--keepclassmembers class com.example.** { *** Companion; }
--keepclasseswithmembers class com.example.** { kotlinx.serialization.KSerializer serializer(...); }
-
-# Retrofit
--keepattributes Signature, Exceptions
--keep,allowobfuscation,allowshrinking interface retrofit2.Call
--keep,allowobfuscation,allowshrinking class retrofit2.Response
-
-# Compose runtime（Stability annotations）
--keep class * { @androidx.compose.runtime.Stable *; @androidx.compose.runtime.Immutable *; }
 ```
+
+以下常見規則**不要再手寫**（多餘規則會讓 R8 少刪程式碼）：
+
+- **kotlinx.serialization**：函式庫已自帶規則，只有具名 companion object 需要手動補（見 kotlinx.serialization README 的 Android 段）。
+- **Retrofit**：2.10+ 自帶 consumer 規則（含 `retrofit2.Response`），官方 `r8-analyzer` 把手寫的這類規則列為多餘。
+- **Compose Stability 註解**（`-keep class * { @androidx.compose.runtime.Stable *; ... }`）：實測在最小 Compose App 上，這條規則讓 R8 強制保留的類別從 61 個變 11,847 個，classes.dex 從 1.26 MB 變 5.26 MB；Stability 註解只在編譯期使用，執行期不需要 keep。
 
 ### APK Size 分析
 
@@ -384,6 +389,8 @@ Play Console → Android Vitals → Performance → 可下載「真實裝置 Per
 3. 對照本地 Macrobenchmark trace，看 main thread 是否同樣熱區。
 4. 真實裝置上的瓶頸寫入 Macrobenchmark 用例，避免 regression。
 
+Android vitals 已納入記憶體用量、Bitmap 記憶體用量與 DEX 程式碼優化指標；超過門檻的 App 自 2027 年 2 月起可能影響 Play 曝光（[Android vitals](https://developer.android.com/topic/performance/vitals)）。
+
 ## CI Gate
 
 ```yaml
@@ -392,7 +399,7 @@ jobs:
   bench:
     runs-on: ubuntu-24.04-large
     steps:
-      - run: ./gradlew :benchmark:connectedReleaseAndroidTest
+      - run: ./gradlew :benchmark:connectedReleaseAndroidTest   # task 名稱以 :benchmark:tasks 列出為準
       - name: Compare with baseline
         run: |
           python tools/compare_bench.py \
@@ -420,7 +427,7 @@ jobs:
 - [ ] Perfetto trace 為主要定位工具（取代 systrace）
 - [ ] JankStats 已接，jank frame ratio < 5%
 - [ ] LeakCanary 在 debug + instrumentation 開啟，CI fail-on-leak
-- [ ] R8 full mode 啟用，proguard rules 含序列化/反射保護
+- [ ] R8 full mode 未被關閉（無 `fullMode=false`），keep 規則經 `r8-analyzer` 檢查無多餘規則
 - [ ] APK size diff 有 baseline 監控
 - [ ] Compose Compiler Metrics 監看 unstable composable 數
 - [ ] Play Console Vitals 真實 trace 流程已建立

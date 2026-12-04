@@ -8,6 +8,14 @@ metadata:
 
 # Legacy Rapid Expansion
 
+## 與官方 Android Skills 的分工
+
+本技能負責舊專案中「孤島」的邊界、Bridge 契約、Feature Toggle 與收島策略。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| XML 主題遷移成 Compose `MaterialTheme`、單一畫面 XML→Compose 步驟 | `migrate-xml-views-to-jetpack-compose` |
+
 ## Instructions
 
 當專案有大量舊 View/Fragment/Dagger/RxJava 但 deadline 不允許全面重構，需要在「孤島」中快速做新功能時載入。本 skill 不取代重構（→ `@tech-stack-migration`），而是讓新功能能用現代 stack 同時不污染 / 不被舊架構污染。
@@ -52,7 +60,7 @@ metadata:
 | 新 island UI | Compose BOM（見 versions.md）+ Material 3 Expressive |
 | 新 island DI | Hilt + KSP（與舊 Dagger 共存，見 `@tech-stack-migration`） |
 | 新 island stream | Coroutines/Flow（不引 RxJava） |
-| Theme bridge | 自寫 `ColorScheme.fromXmlAttrs()` helper（MDC compose-theme-adapter 已棄用） |
+| Theme bridge | 完整定義 Compose `ColorScheme` / `Typography`，逐一對應既有 XML 值（MDC compose-theme-adapter 已棄用；步驟見官方 `migrate-xml-views-to-jetpack-compose`） |
 | Feature Toggle | Firebase Remote Config + 本地預設值 + DI 介面 |
 | 島內 Observability | 共用全域 SDK，但 attribute 標 `feature` 維度 |
 
@@ -154,7 +162,7 @@ abstract class BridgeModule {
 ```kotlin
 @Singleton
 class SharedSessionBridge @Inject constructor(
-    private val legacyAuth: LegacyAuthManager,   // 舊 Dagger 提供，透過 Hilt LegacyBridgeModule 暴露
+    private val legacyAuth: LegacyAuthManager,   // 舊 Dagger 提供；Hilt 遷移順序見 @tech-stack-migration
 ) {
     val currentUser: Flow<User?> = legacyAuth.userObservable
         .toFlow()                                // RxJava → Flow，避免島內依 RxJava
@@ -164,39 +172,17 @@ class SharedSessionBridge @Inject constructor(
 
 ## Hybrid Theming（不依賴 MDC compose-theme-adapter）
 
-### 從 XML attrs 建 Compose ColorScheme
+### XmlBridgeTheme 的建法
 
-```kotlin
-@Composable
-fun XmlBridgeTheme(content: @Composable () -> Unit) {
-    val ctx = LocalContext.current
-    val colorScheme = remember(ctx) { resolveColorSchemeFromXml(ctx) }
+不要在執行期只讀幾個 XML 顏色、其餘交給 `lightColorScheme()` / `darkColorScheme()` 的預設值：沒對應到的 `ColorScheme` 角色（如 `secondary`、`surfaceContainer*`）會退回 Material 3 預設的紫色系，新畫面就和舊畫面不一致。官方遷移指引明講「遷移時絕不自創新的主題值」。
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = bridgedTypography(ctx),
-        shapes = MaterialTheme.shapes,
-        content = content,
-    )
-}
+決策原則：
 
-private fun resolveColorSchemeFromXml(ctx: Context): ColorScheme {
-    val a = ctx.obtainStyledAttributes(intArrayOf(
-        com.google.android.material.R.attr.colorPrimary,
-        com.google.android.material.R.attr.colorOnPrimary,
-        com.google.android.material.R.attr.colorSurface,
-        com.google.android.material.R.attr.colorOnSurface,
-    ))
-    val isDark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    val base = if (isDark) darkColorScheme() else lightColorScheme()
-    return base.copy(
-        primary = Color(a.getColor(0, base.primary.toArgb())),
-        onPrimary = Color(a.getColor(1, base.onPrimary.toArgb())),
-        surface = Color(a.getColor(2, base.surface.toArgb())),
-        onSurface = Color(a.getColor(3, base.onSurface.toArgb())),
-    ).also { a.recycle() }
-}
-```
+- **完整定義**：`XmlBridgeTheme` 的 `ColorScheme`、`Typography`（以及有自訂時的 `Shapes`）逐一對應既有 XML 主題的值，XML 是唯一的事實來源；不要自創顏色，也不要寫死與 XML 不一致的數值。
+- **接受兩份主題並存**：遷移期間 XML 主題與 Compose 主題會同時存在，改樣式要兩邊一起改；全島改完 Compose 後才移除 XML 主題。
+- **只遷移當前畫面需要的部分**：不要一次搬整個主題，先做孤島內畫面實際用到的 token。
+
+具體步驟（找出主題來源檔、顏色 / 字型 / 形狀 / styles 對應、驗證）見官方 `migrate-xml-views-to-jetpack-compose` 技能中的主題遷移章節。
 
 ### 漸進淘汰
 

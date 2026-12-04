@@ -8,6 +8,14 @@ metadata:
 
 # Coding Style Conventions
 
+## 與官方 Android Skills 的分工
+
+本技能負責 Kotlin 風格規則、靜態檢查設定與 Code Review 檢核表。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| Compose Stability / Strong Skipping 判讀、重組效能優化 | `jetpack-compose-performance` |
+
 ## Instructions
 
 當需要建立、檢視、強化 Kotlin 風格與靜態檢查規則時載入。本 skill 只談「規則本身」與「IDE/CI 整合方式」；CI workflow 框架由 `@release-automation` 負責，平台升級由 `@platform-modernization-2026` 負責。
@@ -50,7 +58,7 @@ metadata:
 | Detekt | 1.23.8（最後一版 1.x）／2.0.0-alpha | 1.23.8 官方相容表對應 Kotlin 2.0.21；Kotlin 2.2+ 專案常見誤報，2.0 alpha 改用 K2 Analysis API |
 | Ktlint | 1.4+ | trailing comma 預設啟用 |
 | Compose Compiler | Kotlin 2.0+ 隨 Kotlin 發布（`org.jetbrains.kotlin.plugin.compose`） | `composeOptions` 已不需要 |
-| Strong Skipping | 預設啟用（Compose Compiler 1.5.4+） | 大幅減少不必要重組 |
+| Strong Skipping | Kotlin 2.0.20 起預設啟用 | unstable 參數也能以 `===` 比較後 skip |
 | Lint | AGP 內建 | 與 Detekt 互補不衝突 |
 
 ## Minimal Template
@@ -162,7 +170,8 @@ Compose:
   ParameterNaming: { active: true }
   PreviewPublic: { active: true }
   RememberMissing: { active: true }
-  UnstableCollections: { active: true }
+  # 關閉：此規則會建議把 List 換成 ImmutableList，與官方 jetpack-compose-performance 技能的建議相反（見下方 Stability 段落）
+  UnstableCollections: { active: false }
   ViewModelForwarding: { active: true }
 ```
 
@@ -218,27 +227,22 @@ ktlint_standard_property-naming = enabled
 extensions.configure<ComposeCompilerGradlePluginExtension> {
     metricsDestination.set(layout.buildDirectory.dir("compose-metrics"))
     reportsDestination.set(layout.buildDirectory.dir("compose-reports"))
-    stabilityConfigurationFile.set(rootProject.file("config/compose/stability.conf"))
+    // 舊的單檔屬性 stabilityConfigurationFile 在 Kotlin 2.4 已是 deprecated-with-error（建置直接失敗），改用可放多個檔案的集合屬性
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("config/compose/stability.conf"))
 }
 ```
 
 ```
-# config/compose/stability.conf — 標記第三方/不可變類型為 stable
+# config/compose/stability.conf — 只收「真正不可變、但編譯器無法判斷」的第三方型別
 java.time.Instant
 java.util.UUID
-com.example.network.dto.*Response
-kotlinx.collections.immutable.*
 ```
 
-Strong Skipping：Compose Compiler 1.5.4+ 預設啟用；非 stable 但相同 instance 的參數仍會 skip。
+不要把 `kotlinx.collections.immutable.*`、或整批 `*Response` DTO 加進 stability config：被標成 stable 的型別會改用 `.equals()` 比較，含集合時就變成 O(N) 的逐元素比較，反而比 Strong Skipping 預設的 `===`（O(1)）慢。判讀細節見官方 `jetpack-compose-performance`。
 
-CI 檢查：
+Strong Skipping：Kotlin 2.0.20 起預設啟用；unstable 參數只要是同一個 instance（`===`）仍會 skip。
 
-```bash
-# 偵測 unstable composable 數
-unstable=$(grep -c "unstable params" app/build/compose-reports/*.txt || true)
-[ "$unstable" -lt "20" ] || { echo "Unstable composable 數 $unstable 超標"; exit 1; }
-```
+Compiler metrics / reports 只供人工檢視（例如追查某個 composable 為何每次都重組），**不在 CI 以 unstable 參數數量當門檻**：官方明確建議不要追 stability 數字，是否真的有效能問題要用 benchmark 驗證（`@deep-performance-tuning`）。
 
 ## SuppressLint 多模組策略
 
@@ -286,7 +290,7 @@ fun filterAndSort(tasks: List<Task>, now: Instant = Instant.now()): List<Task>
 ### Compose
 - [ ] modifier 在第二個位置且名為 `modifier`
 - [ ] State 正確 hoist（screen 持有，children 無狀態）
-- [ ] Unstable 參數已標 stable 或改用 immutable collection
+- [ ] 不以 unstable 參數數量為目標；效能問題用 benchmark 驗證，細節見官方 `jetpack-compose-performance`
 - [ ] `remember { ... }` key 正確
 - [ ] Preview 為 `@Preview` 私有 composable
 
@@ -301,7 +305,7 @@ fun filterAndSort(tasks: List<Task>, now: Instant = Instant.now()): List<Task>
 
 - [ ] `.editorconfig` 與 ktlint 1.4+ 規則對齊 IDE
 - [ ] Detekt（版本依 Kotlin 版本選定）+ detekt-formatting + Compose Rules（`io.nlopez.compose.rules`）啟用
-- [ ] Compose Compiler Metrics 啟用，CI 監看 unstable composable 數
+- [ ] Compose Compiler Metrics 啟用，metrics / reports 供人工檢視（不作 CI 門檻）
 - [ ] Stability config 收容第三方不變類型
 - [ ] `lint-baseline.xml` 每季審視，禁止無限增長
 - [ ] SuppressLint 必有 TODO + 期限

@@ -8,9 +8,19 @@ metadata:
 
 # Project Bootstrapping
 
+## 與官方 Android Skills 的分工
+
+本技能負責新專案 / 新模組的骨架、Convention Plugin 與模組邊界規則。以下主題的具體步驟以 Google 官方技能為準（安裝方式見 repo README；未安裝時先執行 `scripts/install.ps1` 或 `scripts/install.sh`）：
+
+| 主題 | 官方技能 |
+|------|----------|
+| 既有專案升到 AGP 9（內建 Kotlin、新 DSL、kapt→KSP、gradle.properties 清理） | `agp-9-upgrade` |
+| 測試環境建置（單元、Compose UI、截圖測試） | `testing-setup` |
+| 用 `android` 命令列工具建立專案、管理 SDK 與模擬器 | `android-cli` |
+
 ## Instructions
 
-當需要從零建立 Android 專案，或為既有 multi-module repo 增添新 feature module 時載入本 skill。它只負責「骨架」與「Convention」；應用層 DI、資料層、UI 細節分別由對應 mastery skill 處理。版本與工具鏈一律對齊 `@platform-modernization-2026` 的 2026-04 基準。
+當需要從零建立 Android 專案，或為既有 multi-module repo 增添新 feature module 時載入本 skill。它只負責「骨架」與「Convention」；應用層 DI、資料層、UI 細節分別由對應 mastery skill 處理。版本與工具鏈見 `android-skill-index` 技能的 [references/versions.md](../android-skill-index/references/versions.md)。
 
 ## When to Use
 
@@ -36,7 +46,7 @@ metadata:
 ## Workflow
 
 1. **Template Repo** 或 `gh repo create --template`。
-2. **build-logic** 掛 4 個 Convention Plugin（application/library/compose/feature）。
+2. **build-logic** 掛 5 個 Convention Plugin（application/library/compose/feature/hilt）。
 3. **gradle/libs.versions.toml** 建立，作為唯一依賴來源。
 4. **core / feature 雙層** package 結構就位。
 5. **CI Gate 基線**（lint / detekt / ktlint / unit test / assemble）；後續細化交給 `@release-automation`。
@@ -70,7 +80,7 @@ my-company-android-template/
 ├── core/
 │   ├── common/         # Extensions / Utils（無 Android 依賴）
 │   ├── data/           # Repository impl
-│   ├── domain/         # UseCase, Entity
+│   ├── domain/         # 選用：UseCase（見下方 Package Structure 說明）
 │   ├── network/        # Retrofit / Ktor
 │   ├── database/       # Room
 │   └── ui/             # Design System / Theme
@@ -163,6 +173,8 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
             }
             defaultConfig {
                 minSdk = 24
+                // AGP 9 起檔案不存在會直接建置失敗（Supplied consumer proguard configuration does not exist），
+                // 所以每個 library 模組都要建立 consumer-rules.pro（空檔即可）；不需要的話刪掉這行
                 consumerProguardFiles("consumer-rules.pro")
             }
             compileOptions {
@@ -177,6 +189,8 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
 ```
 
 > AGP 8.x 專案（尚未升 AGP 9）仍需 `apply("org.jetbrains.kotlin.android")` 與 `kotlinOptions`；升級步驟見 `@platform-modernization-2026` §AGP 9 升級。
+
+> **根層 `build.gradle.kts` 要用 `apply false` 宣告 Kotlin 相關 plugin**（例如 catalog 的 `kotlin-compose`）。原因：AGP 9 內建 Kotlin 會在執行時自帶 Kotlin Gradle Plugin（KGP），根層沒宣告任何 Kotlin plugin 時，AGP 9.0–9.5 用的是它預設的 KGP 2.2.10，而不是 catalog 裡的 Kotlin 版本；根層宣告了版本 ≥ 2.2.10 的 Kotlin plugin 後，Gradle 才會把 KGP 對齊到該版本。來源：官方 [Migrate to built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin)「Choose a Kotlin Gradle plugin version」。
 
 ### `AndroidHiltConventionPlugin.kt`（KSP-only，無 kapt）
 
@@ -196,6 +210,8 @@ class AndroidHiltConventionPlugin : Plugin<Project> {
 }
 ```
 
+> 範例中的 `libs.findLibrary(...)` 不是 Gradle 在 convention plugin 裡直接提供的：要自行定義一個 `Project.libs` extension 取得名為 `libs` 的 version catalog（Now in Android 寫在 build-logic 的 `ProjectExtensions.kt`）。
+
 ### `AndroidFeatureConventionPlugin.kt`（一行套滿 feature module）
 
 ```kotlin
@@ -207,6 +223,7 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
             apply("mycompany.android.hilt")
         }
         dependencies {
+            // domain 層是選用的；專案沒有 core:domain 模組時刪掉這行
             "implementation"(project(":core:domain"))
             "implementation"(project(":core:ui"))
             "implementation"(libs.findLibrary("androidx.lifecycle.runtimeCompose").get())
@@ -284,22 +301,24 @@ com.example.app/
 ├── core/
 │   ├── common/          # KMP-ready，不依 Android
 │   ├── data/            # Repository impl + DataSource
-│   ├── domain/          # UseCase, Model
+│   ├── domain/          # 選用：UseCase, Model
 │   ├── network/         # Retrofit/Ktor + Interceptor
 │   ├── database/        # Room
 │   └── ui/              # Design System, Theme（Material 3 Expressive）
 ├── feature/
 │   ├── auth/
-│   │   ├── data/  domain/  ui/
+│   │   ├── data/  domain/（選用）  ui/
 │   └── home/
-│       ├── data/  domain/  ui/
+│       ├── data/  ui/
 └── app/                 # Application, NavHost, top-level DI
 ```
 
+**domain 層是選用的**：官方架構指南（[Domain layer](https://developer.android.com/topic/architecture/domain-layer)）把它定位為 optional，只在需要時才加。判斷準則：同一段業務邏輯要被多個 ViewModel 重用，或邏輯複雜到值得獨立測試時才建；否則 ViewModel 直接呼叫 Repository，避免只轉手一次的空殼 UseCase。
+
 **邊界規則**：
 - `core:*` 不可依 `feature:*`
-- `feature:a` 不可依 `feature:b`（跨 feature 走 navigation event 或 core domain）
-- `app` 是唯一可依所有 feature 的模組
+- feature 拆成 `api` / `impl` 兩個模組（Now in Android 的做法）：`api` 只放對外的導航 key / 介面，`impl` 放畫面與實作；feature 的 `impl` 只能依賴其他 feature 的 `api`，不可依賴其他 feature 的 `impl`
+- `app` 是唯一可依所有 feature `impl` 的模組
 
 ## Cross-Skill References
 

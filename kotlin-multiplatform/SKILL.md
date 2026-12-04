@@ -1,6 +1,6 @@
 ---
 name: kotlin-multiplatform
-description: "KMP 跨平台架構：共享邊界決策、Ktor + SQLDelight、iOS Interop（SPM、共享 ViewModel）、Compose Multiplatform 策略、平台 Dispatcher 差異、Serialization 選型、Room→SQLDelight 遷移路徑。使用時機：要在 Android 與 iOS 等平台間共享邏輯，評估或實作 Kotlin Multiplatform 架構時。"
+description: "KMP 跨平台架構：共享邊界決策、Ktor + SQLDelight、iOS Interop（SPM、共享 ViewModel）、Compose Multiplatform 策略、平台 Dispatcher 差異、Serialization 選型、Room 3 與 SQLDelight 選型。使用時機：要在 Android 與 iOS 等平台間共享邏輯，評估或實作 Kotlin Multiplatform 架構時。"
 metadata:
   display-name: "Kotlin Multiplatform"
   legacy-id: "kotlin_multiplatform"
@@ -32,7 +32,7 @@ metadata:
 
 - 「我們有 Android + iOS，該不該開 KMP？怎麼盤點共享比例？」
 - 「Shared ViewModel 在 iOS 端怎麼接 SwiftUI？」
-- 「Room 換 SQLDelight 的遷移步驟」
+- 「KMP 共享資料庫該選 Room 3 還是 SQLDelight？」
 - 「iOS Framework 用 SPM 包，Xcode 怎麼接？」
 - 「Compose Multiplatform 和 SwiftUI 各做一份，怎麼決策？」
 
@@ -42,7 +42,7 @@ metadata:
 2. **Project Setup**：Kotlin 2.x + Gradle 9 + targets（android、iosX64/Arm64/SimulatorArm64）。
 3. **Network/DB/Serialization**：commonMain 寫業務，platform main 提供 driver/engine。
 4. **Shared ViewModel**：用 `androidx.lifecycle.viewmodel:viewmodel-compose` 的 KMP 版（2.8+）。
-5. **iOS Distribution**：Cocoapods（過渡）或 SPM（推薦）。
+5. **iOS Distribution**：CocoaPods 或 SPM，依 iOS 團隊既有工具鏈選擇。
 6. **Test**：commonTest 覆蓋業務邏輯，platform test 驗 driver。
 
 ## Practical Notes
@@ -55,13 +55,13 @@ metadata:
 | Gradle | 9.x | |
 | Ktor | 3.x | 取代 2.x，coroutines/serialization 內建升級 |
 | SQLDelight | 2.x | 已支援 Kotlin 2.x |
-| kotlinx-coroutines | 1.9+ | Native dispatcher 改為 default `Dispatchers.IO` |
+| kotlinx-coroutines | 見 versions.md | Kotlin/Native 自 1.7.0 起提供 `Dispatchers.IO` |
 | kotlinx-serialization | 1.7+ | json + protobuf |
 | Compose Multiplatform | 見 versions.md | iOS 自 1.8.0 起 Stable；Web 仍為 Beta |
 | AndroidX Lifecycle ViewModel | 2.8+（KMP） | commonMain 可用 |
-| Room | 2.7+ 支援 KMP；Room 3 另支援 JS / Wasm | iOS 端成熟度以官方 release notes 為準，評估後再用 |
+| Room 3 | 見 versions.md（`androidx.room3`） | 官方 [Android KMP Room 頁](https://developer.android.com/kotlin/multiplatform/room) 採用的方案；與 SQLDelight 二選一，見 §資料庫選型 |
 | AGP 9 | KMP 模組改用 Android-KMP library plugin（`com.android.kotlin.multiplatform.library`） | 內建 Kotlin 開啟時不能再和 `com.android.library` 併用；Android target 改寫在 `kotlin { android { } }`（[官方說明](https://developer.android.com/kotlin/multiplatform/plugin)） |
-| Cocoapods | 過渡 | 新專案首選 SPM |
+| CocoaPods | 可用 | 官方未宣告棄用；與 SPM 擇一，依 iOS 團隊既有工具鏈 |
 | Swift Package Manager | 預設整合 | `xcframework` 產出可直接放 Swift Package |
 
 ## Minimal Template
@@ -95,7 +95,7 @@ metadata:
 | 平台 SDK（Push、Sensor、Wear） | | ✅ |
 | 設計 Token | 🟡 純 token 可，UI 元件分開 | |
 
-**共享比例 30-70% 為甜蜜點**：太低無 ROI，太高 UI/平台差異會把 commonMain 弄成 if-else 大會。
+**共享比例 30-70% 為甜蜜點**（【經驗值】無公開數據來源，只當起點參考）：太低無 ROI，太高 UI/平台差異會把 commonMain 弄成 if-else 大會。
 
 ## Project Setup
 
@@ -210,6 +210,8 @@ INSERT OR REPLACE INTO userEntity(id, name, email) VALUES (?, ?, ?);
 
 ```kotlin
 // commonMain
+import kotlinx.coroutines.IO   // common 原始碼使用 Dispatchers.IO 需要這個 import
+
 expect class DriverFactory {
     fun create(): SqlDriver
 }
@@ -230,13 +232,17 @@ actual class DriverFactory {
 }
 ```
 
-### Room → SQLDelight 遷移路徑
+### 資料庫選型：Room 3 或 SQLDelight（二選一）
 
-1. 把 Room schema 的所有 `@Entity` 改成等價 `.sq` `CREATE TABLE`。
-2. 把 `@Dao` 的 query 寫成 `.sq` 的 named query。
-3. 改用 SQLDelight 的 `asFlow().mapToList(IO)` 取代 Room 的 `Flow<List<Entity>>`。
-4. Migration 檔：用 SQLDelight `migration { version = N; ... }` 對應 Room Migration。
-5. 維持 `core:database` 介面不變，逐 entity 切換、A/B 對拍。
+Room 已有 KMP 方案，不必為了 KMP 而把 Room 換成 SQLDelight。Room 3 的 release notes 說明它以 Kotlin Multiplatform 為重點，官方 [Android KMP Room 頁](https://developer.android.com/kotlin/multiplatform/room) 整頁使用 `androidx.room3`。
+
+| 因素 | Room 3 | SQLDelight |
+|------|--------|------------|
+| 適合 | 團隊已熟 Android 的 Room，想延續既有經驗與 DAO 寫法 | 偏好 SQL-first：先寫 SQL，再產生型別安全的 Kotlin API |
+| 成熟度 | 官方 KMP 文件採用的方案 | 在 KMP 上已成熟 |
+| 注意 | 新套件 `androidx.room3`、只支援 KSP、DAO 必須是 `suspend` 或回傳 `Flow`（差異見 `@data-layer-mastery` §Room 3） | 寫法見上方範例 |
+
+決策要點：既有 Android 專案已大量使用 Room → 優先評估 Room 3；團隊偏好直接寫 SQL、或已在用 SQLDelight → 維持 SQLDelight。不論選哪個，都只選一個，不要兩套並存。
 
 ## Shared ViewModel（AndroidX Lifecycle KMP）
 
@@ -330,7 +336,7 @@ iOS 專案 `File → Add Package Dependencies` 加 GitHub URL 即可。
 | 平台 | Main | IO | Default |
 |------|------|----|---------|
 | Android | `Dispatchers.Main.immediate`（UI 執行緒） | `Dispatchers.IO` | `Dispatchers.Default` |
-| iOS（Native） | `Dispatchers.Main`（main queue） | `Dispatchers.IO`（kotlinx-coroutines 1.9+ 提供） | `Dispatchers.Default` |
+| iOS（Native） | `Dispatchers.Main`（main queue） | `Dispatchers.IO`（kotlinx-coroutines 1.7.0 起提供） | `Dispatchers.Default` |
 | 注意 | Native 端 Dispatcher 切換成本較高，避免頻繁切換 | iOS 上 `IO` 為 thread pool（不同於 Android） |
 
 ```kotlin
@@ -362,11 +368,11 @@ suspend fun loadAndProcess(): Result<List<User>> = withContext(Dispatchers.Defau
 | 動畫/手勢複雜 | ⚠️（部分 API 仍演進） | ✅ |
 | 團隊 iOS 熟悉度低 | ✅ | ❌ |
 
-CMP iOS 自 1.8.0 起為 Stable，但 `LazyColumn` performance、TextField imm 等仍與原生有差異；建議先在 internal app 試水。
+CMP iOS 自 1.8.0 起為 Stable，但與原生 UI 在行為與手感上仍可能有差異（【經驗值】未找到可信的逐元件比較來源，請以自家實測為準）；建議先在 internal app 試水。
 
 ## Cross-Skill References
 
-- `@data-layer-mastery`：Android 端 Room 細節；本 skill 提供 Room↔SQLDelight 決策與遷移。
+- `@data-layer-mastery`：Android 端 Room 細節；本 skill 提供 KMP 下 Room 3 / SQLDelight 的選型決策。
 - `@dependency-injection-mastery`：Android 端用 Hilt；iOS 端常用 Koin（commonMain 可共用 Koin）或手動 wiring。
 - `@ui-ux-engineering`：Android Compose 細節；CMP 大量 API 共用但平台差異需注意。
 - `@platform-modernization-2026`：Kotlin / KSP2 / AGP 9 的 Android 升級；本 skill 同步 KMP 端。
@@ -376,11 +382,11 @@ CMP iOS 自 1.8.0 起為 Stable，但 `LazyColumn` performance、TextField imm �
 
 - [ ] 共享邊界文件化，列出共享/不共享模組與理由
 - [ ] Kotlin、Gradle、Ktor、SQLDelight 對齊 versions.md 基準
-- [ ] iOS targets：iosX64 + iosArm64 + iosSimulatorArm64 三個
+- [ ] iOS targets：iosX64 + iosArm64 + iosSimulatorArm64 三個（注意 `iosX64` 屬 Tier 3：官方不保證在 CI 測試，見 [Kotlin/Native target support](https://kotlinlang.org/docs/native-target-support.html)）
 - [ ] XCFramework + Swift Package 發佈管道
 - [ ] commonMain 不寫死 `Dispatchers.Main`
 - [ ] Shared ViewModel 用 androidx.lifecycle KMP，iOS 端有 cancellation 處理
-- [ ] commonTest 覆蓋核心業務 ≥ 80%
+- [ ] commonTest 覆蓋核心業務邏輯（覆蓋率門檻由團隊自訂；80% 只是【經驗值】，非官方標準）
 - [ ] iOS Interop helper（KMP-NativeCoroutines 或自家）已就位
-- [ ] Room → SQLDelight 遷移已評估或完成
+- [ ] KMP 資料庫已在 Room 3 與 SQLDelight 之間二選一，並記錄理由
 - [ ] CMP vs 原生 UI 決策已記錄
